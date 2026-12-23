@@ -8,6 +8,7 @@ interface ScoreboardDialogProps {
 }
 
 export function ScoreboardDialog({ open, onClose, state }: ScoreboardDialogProps) {
+  const hasHistory = state.history.length > 0;
   const maxScore = Math.max(...state.players.map((p) => p.score));
 
   return (
@@ -36,17 +37,17 @@ export function ScoreboardDialog({ open, onClose, state }: ScoreboardDialogProps
           </caption>
           <thead>
             <tr>
-              <th>Rod.</th>
+              <th scope="col">Rod.</th>
               {state.players.map((p) => (
-                <th key={p.id}>
+                <th key={p.id} scope="col">
                   {p.name}
-                  {state.history.length > 0 && p.score === maxScore ? ' ★' : ''}
+                  {hasHistory && p.score === maxScore ? ' ★' : ''}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {state.history.length === 0 ? (
+            {!hasHistory ? (
               <tr>
                 <td colSpan={state.players.length + 1} style={{ padding: '1rem', color: 'var(--text-muted)' }}>
                   Nenhuma rodada concluída ainda.
@@ -55,7 +56,7 @@ export function ScoreboardDialog({ open, onClose, state }: ScoreboardDialogProps
             ) : (
               state.history.map((entry) => (
                 <tr key={entry.round}>
-                  <th>
+                  <th scope="row">
                     R{entry.round}
                     <span className="score-cell__meta">
                       {entry.trumpSuit ? SUIT_INFO[entry.trumpSuit].shortName : 'SEM'}
@@ -80,6 +81,27 @@ export function ScoreboardDialog({ open, onClose, state }: ScoreboardDialogProps
               ))
             )}
           </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">Total</th>
+              {state.players.map((p, idx) => {
+                const isLeader = hasHistory && p.score === maxScore;
+                const exactCount = state.history.filter(
+                  (entry) => entry.bids[idx] === entry.tricksWon[idx],
+                ).length;
+                return (
+                  <td key={p.id} className={isLeader ? 'score-total--leader' : undefined}>
+                    <span className="score-total__value">{p.score} pt</span>
+                    {hasHistory && (
+                      <span className="score-cell__meta">
+                        {exactCount}/{state.history.length} {exactCount === 1 ? 'exata' : 'exatas'}
+                      </span>
+                    )}
+                  </td>
+                );
+              })}
+            </tr>
+          </tfoot>
         </table>
       </div>
     </PixelDialog>

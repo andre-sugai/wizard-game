@@ -1627,6 +1627,13 @@
   color: var(--gold-light);
 }
 
+.score-table thead th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 3;
+  background-color: var(--bg-wood);
+}
+
 .score-table tbody th {
   position: sticky;
   inset-inline-start: 0;
@@ -1634,6 +1641,43 @@
   background-color: #182038;
   color: var(--text-primary);
   font-weight: 700;
+}
+
+.score-table tfoot {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 2;
+}
+
+.score-table tfoot th,
+.score-table tfoot td {
+  background-color: #1f1712;
+  border-top: 2px solid var(--gold);
+  border-bottom: none;
+  padding-block: 0.55rem;
+}
+
+.score-table tfoot th {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 3;
+  background-color: var(--bg-wood);
+  color: var(--gold-light);
+  font-family: var(--font-display);
+  font-size: 0.62rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.score-total__value {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  color: var(--text-primary);
+}
+
+.score-total--leader .score-total__value {
+  color: var(--gold-light);
 }
 
 .score-cell__total {

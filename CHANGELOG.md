@@ -7,6 +7,11 @@ e este projeto adere ao [Semantic Versioning 2.0.0](https://semver.org/lang/pt-B
 
 ## [Não lançado]
 
+## [1.3.0] - 2026-12-23
+
+### Adicionado
+- Linha fixa de **Total** no rodapé do Placar da Partida exibindo a pontuação acumulada de cada jogador, destaque dourado para o líder e quantidade de apostas exatas.
+
 ## [1.2.0] - 2026-12-23
 
 ### Adicionado
