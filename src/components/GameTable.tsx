@@ -1,0 +1,1093 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Card,
+  GameState,
+  SUITS,
+  SUIT_INFO,
+  Suit,
+  TableTheme,
+  getCardDisplayName,
+} from '../engine/types';
+import {
+  advanceToNextRound,
+  chooseTrump,
+  evaluateTrickWinner,
+  getForbiddenBid,
+  getLedSuit,
+  getLegalCards,
+  playCard,
+  resolveTrick,
+  submitBid,
+} from '../engine/wizardEngine';
+import { chooseAIBid, chooseAICard, chooseAITrump } from '../engine/wizardAI';
+import { BotReaction, pickBotCardReaction, pickBotTrickReaction } from '../engine/botReactions';
+import { OracleAdvice, getOracleAdvice } from '../engine/oracle';
+import { AchievementDef } from '../engine/stats';
+import { AVATAR_SPRITES, SUIT_ICON_SPRITES, UI_ICON_SPRITES } from '../art/pixelSprites';
+import {
+  playCard as sfxCard,
+  playClick,
+  playDeal,
+  playJester,
+  playRoundFail,
+  playRoundSuccess,
+  playTrickLose,
+  playTrickWin,
+  playVictory,
+  playWizard,
+} from '../audio/sfx';
+import { PixelCard } from './PixelCard';
+import { PixelDialog } from './PixelDialog';
+import { PixelSprite } from './PixelSprite';
+import { ScoreboardDialog } from './ScoreboardDialog';
+
+const DEAL_DELAYS = [0, 42, 76, 104, 126, 144, 158, 170] as const;
+
+function getTrickOriginClass(playerIndex: number, playerCount: number): string {
+  if (playerIndex === 0) return 'trick-slot--from-bottom';
+  if (playerIndex === 1) return 'trick-slot--from-top-left';
+  if (playerIndex === playerCount - 1) return 'trick-slot--from-top-right';
+  return 'trick-slot--from-top';
+}
+
+interface GameTableProps {
+  initialState: GameState;
+  tableTheme: TableTheme;
+  soundActive: boolean;
+  achievementToast: AchievementDef | null;
+  onRoundCompleted: (info: { round: number; bid: number; tricksWon: number }) => void;
+  onMatchCompleted: (info: {
+    score: number;
+    rank: number;
+    playerCount: number;
+    maxRounds: number;
+    exactBids: number;
+    difficulty: GameState['config']['difficulty'];
+    forbidEvenBids: boolean;
+  }) => void;
+  onOpenAudio: () => void;
+  onOpenLearn: () => void;
+  onRestart: () => void;
+  onReturnHome: () => void;
+}
+
+export function GameTable({
+  initialState,
+  tableTheme,
+  soundActive,
+  achievementToast,
+  onRoundCompleted,
+  onMatchCompleted,
+  onOpenAudio,
+  onOpenLearn,
+  onRestart,
+  onReturnHome,
+}: GameTableProps) {
+  const [state, setState] = useState<GameState>(initialState);
+  const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
+  const [hintMessage, setHintMessage] = useState<string | null>(null);
+  const [oracleAdvice, setOracleAdvice] = useState<OracleAdvice | null>(null);
+  const [reaction, setReaction] = useState<BotReaction | null>(null);
+  const [speedFast, setSpeedFast] = useState(false);
+  const [scoreboardOpen, setScoreboardOpen] = useState(false);
+  const [lastTrickOpen, setLastTrickOpen] = useState(false);
+  const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
+
+  const hintTimerRef = useRef<number | null>(null);
+  const reactionTimerRef = useRef<number | null>(null);
+  const reactionKeyRef = useRef(0);
+  const prevRoundRef = useRef<number>(initialState.round);
+  const prevPhaseRef = useRef<GameState['phase']>(initialState.phase);
+  const recordedRoundsRef = useRef<Set<number>>(new Set());
+  const recordedMatchRef = useRef<boolean>(false);
+
+  const delayMs = speedFast ? 300 : 680;
+
+  // Reset internal state when a brand-new game starts
+  useEffect(() => {
+    setState(initialState);
+    setSelectedCardId(null);
+    setHintMessage(null);
+    setOracleAdvice(null);
+    setReaction(null);
+    prevRoundRef.current = initialState.round;
+    prevPhaseRef.current = initialState.phase;
+    recordedRoundsRef.current = new Set();
+    recordedMatchRef.current = false;
+    playDeal();
+  }, [initialState]);
+
+  const showReaction = (playerId: number, text: string) => {
+    reactionKeyRef.current += 1;
+    setReaction({ playerId, text, key: reactionKeyRef.current });
+    if (reactionTimerRef.current !== null) {
+      window.clearTimeout(reactionTimerRef.current);
+    }
+    reactionTimerRef.current = window.setTimeout(() => {
+      setReaction(null);
+    }, 2200);
+  };
+
+  // Phase transition sound cues & stats recording
+  useEffect(() => {
+    const prevPhase = prevPhaseRef.current;
+    const prevRound = prevRoundRef.current;
+    prevPhaseRef.current = state.phase;
+    prevRoundRef.current = state.round;
+
+    if (state.round !== prevRound) {
+      playDeal();
+    }
+
+    if (prevPhase !== state.phase) {
+      if (state.phase === 'TRICK_RESULT') {
+        if (state.lastTrickWinner === 0) {
+          playTrickWin();
+        } else {
+          playTrickLose();
+          if (state.lastTrickWinner !== null) {
+            const trickLine = pickBotTrickReaction(state, state.lastTrickWinner);
+            if (trickLine) {
+              showReaction(trickLine.playerId, trickLine.text);
+            }
+          }
+        }
+      } else if (state.phase === 'ROUND_SUMMARY' || state.phase === 'GAME_OVER') {
+        const lastEntry = state.history[state.history.length - 1];
+        if (lastEntry && !recordedRoundsRef.current.has(lastEntry.round)) {
+          recordedRoundsRef.current.add(lastEntry.round);
+          onRoundCompleted({
+            round: lastEntry.round,
+            bid: lastEntry.bids[0],
+            tricksWon: lastEntry.tricksWon[0],
+          });
+        }
+
+        if (state.phase === 'ROUND_SUMMARY') {
+          if (lastEntry && lastEntry.roundPoints[0] >= 0) {
+            playRoundSuccess();
+          } else {
+            playRoundFail();
+          }
+        } else if (state.phase === 'GAME_OVER') {
+          playVictory();
+          if (!recordedMatchRef.current) {
+            recordedMatchRef.current = true;
+            const sorted = [...state.players].sort((a, b) => b.score - a.score || a.id - b.id);
+            const rank = sorted.findIndex((p) => p.id === 0) + 1;
+            const exactBids = state.history.reduce(
+              (acc, entry) => acc + (entry.bids[0] === entry.tricksWon[0] ? 1 : 0),
+              0,
+            );
+            onMatchCompleted({
+              score: state.players[0].score,
+              rank,
+              playerCount: state.players.length,
+              maxRounds: state.maxRounds,
+              exactBids,
+              difficulty: state.config.difficulty,
+              forbidEvenBids: state.config.forbidEvenBids,
+            });
+          }
+        }
+      }
+    }
+  }, [state, onRoundCompleted, onMatchCompleted]);
+
+  // Clear timers on unmount
+  useEffect(() => {
+    return () => {
+      if (hintTimerRef.current !== null) window.clearTimeout(hintTimerRef.current);
+      if (reactionTimerRef.current !== null) window.clearTimeout(reactionTimerRef.current);
+    };
+  }, []);
+
+  const showHint = (message: string) => {
+    setHintMessage(message);
+    if (hintTimerRef.current !== null) {
+      window.clearTimeout(hintTimerRef.current);
+    }
+    hintTimerRef.current = window.setTimeout(() => {
+      setHintMessage(null);
+    }, 3000);
+  };
+
+  // Drive AI turns (TRICK_RESULT waits for explicit user click)
+  useEffect(() => {
+    if (
+      state.phase === 'TRICK_RESULT' ||
+      state.phase === 'ROUND_SUMMARY' ||
+      state.phase === 'GAME_OVER'
+    ) {
+      return;
+    }
+
+    const activePlayer = state.players[state.currentPlayerIndex];
+    if (!activePlayer || activePlayer.isHuman) return;
+
+    const timer = window.setTimeout(() => {
+      let pendingReaction: { playerId: number; text: string } | null = null;
+      setState((curr) => {
+        const actor = curr.players[curr.currentPlayerIndex];
+        if (!actor || actor.isHuman) return curr;
+
+        if (curr.phase === 'CHOOSE_TRUMP') {
+          const suit = chooseAITrump(actor.hand);
+          playClick();
+          return chooseTrump(curr, suit);
+        }
+        if (curr.phase === 'BIDDING') {
+          const bid = chooseAIBid(curr, curr.currentPlayerIndex);
+          playClick();
+          return submitBid(curr, curr.currentPlayerIndex, bid);
+        }
+        if (curr.phase === 'PLAYING') {
+          const card = chooseAICard(curr, curr.currentPlayerIndex);
+          if (card.kind === 'wizard') playWizard();
+          else if (card.kind === 'jester') playJester();
+          else sfxCard();
+          const next = playCard(curr, curr.currentPlayerIndex, card.id);
+          const line = pickBotCardReaction(curr, next, curr.currentPlayerIndex, card);
+          if (line) {
+            pendingReaction = { playerId: actor.id, text: line };
+          }
+          return next;
+        }
+        return curr;
+      });
+      if (pendingReaction) {
+        const r: { playerId: number; text: string } = pendingReaction;
+        showReaction(r.playerId, r.text);
+      }
+    }, delayMs);
+
+    return () => window.clearTimeout(timer);
+  }, [state, delayMs]);
+
+  const human = state.players[0];
+  const opponents = state.players.slice(1);
+  const isHumanTurn =
+    (state.phase === 'CHOOSE_TRUMP' || state.phase === 'BIDDING' || state.phase === 'PLAYING') &&
+    state.currentPlayerIndex === 0;
+
+  const ledSuit = useMemo(() => getLedSuit(state.currentTrick), [state.currentTrick]);
+
+  const legalIds = useMemo(() => {
+    if (state.phase !== 'PLAYING' || !isHumanTurn) {
+      return new Set<string>();
+    }
+    return new Set(getLegalCards(human.hand, state.currentTrick).map((c) => c.id));
+  }, [state.phase, isHumanTurn, human.hand, state.currentTrick]);
+
+  const currentWinningPlayer = useMemo(() => {
+    if (state.currentTrick.length === 0) return null;
+    return evaluateTrickWinner(state.currentTrick, state.trumpSuit);
+  }, [state.currentTrick, state.trumpSuit]);
+
+  const totalBidsSoFar = useMemo(
+    () => state.players.reduce((sum, p) => sum + (p.bid ?? 0), 0),
+    [state.players],
+  );
+
+  const forbiddenHumanBid = useMemo(
+    () => (state.phase === 'BIDDING' && isHumanTurn ? getForbiddenBid(state, 0) : null),
+    [state.phase, isHumanTurn, state],
+  );
+
+  const selectedCard = useMemo(
+    () => human.hand.find((c) => c.id === selectedCardId) ?? null,
+    [human.hand, selectedCardId],
+  );
+
+  // Clear selection and Oracle advice when turn changes
+  useEffect(() => {
+    if (!isHumanTurn) {
+      setOracleAdvice(null);
+    }
+    if (state.phase !== 'PLAYING' || !isHumanTurn) {
+      setSelectedCardId(null);
+    }
+  }, [state.phase, isHumanTurn]);
+
+  const executeHumanPlay = (card: Card) => {
+    setSelectedCardId(null);
+    setHintMessage(null);
+    setOracleAdvice(null);
+    if (card.kind === 'wizard') playWizard();
+    else if (card.kind === 'jester') playJester();
+    else sfxCard();
+    setState((curr) => playCard(curr, 0, card.id));
+  };
+
+  const handleCardTap = (card: Card) => {
+    if (state.phase !== 'PLAYING' || !isHumanTurn) {
+      if (state.phase === 'BIDDING' && isHumanTurn) {
+        showHint('Primeiro faça sua aposta abaixo para iniciar a rodada.');
+      } else if (state.phase === 'CHOOSE_TRUMP' && isHumanTurn) {
+        showHint('Escolha o naipe de trunfo abaixo antes de apostar.');
+      }
+      return;
+    }
+
+    if (!legalIds.has(card.id)) {
+      if (ledSuit) {
+        showHint(
+          `Siga o naipe de ${SUIT_INFO[ledSuit].name} (${SUIT_INFO[ledSuit].colorName}) ou jogue um Mago/Bobo.`,
+        );
+      }
+      return;
+    }
+
+    if (selectedCardId === card.id) {
+      executeHumanPlay(card);
+    } else {
+      playClick();
+      setSelectedCardId(card.id);
+    }
+  };
+
+  const handleChooseTrump = (suit: Suit) => {
+    playWizard();
+    setOracleAdvice(null);
+    setState((curr) => chooseTrump(curr, suit));
+  };
+
+  const handleSubmitBid = (bid: number) => {
+    if (forbiddenHumanBid !== null && bid === forbiddenHumanBid) {
+      showHint(`Regra de torneio: você não pode apostar ${bid} porque a soma seria igual a ${state.round}.`);
+      return;
+    }
+    playClick();
+    setOracleAdvice(null);
+    setState((curr) => submitBid(curr, 0, bid));
+  };
+
+  const handleToggleOracle = () => {
+    playClick();
+    if (oracleAdvice) {
+      setOracleAdvice(null);
+      return;
+    }
+    const advice = getOracleAdvice(state);
+    setOracleAdvice(advice);
+  };
+
+  const getBidStatusClass = (tricks: number, bid: number | null) => {
+    if (bid === null) return '';
+    if (tricks === bid) return 'is-exact';
+    if (tricks > bid) return 'is-busted';
+    return 'is-chasing';
+  };
+
+  const lastHistoryEntry = state.history[state.history.length - 1] ?? null;
+  const rankedPlayers = useMemo(
+    () => [...state.players].sort((a, b) => b.score - a.score || a.id - b.id),
+    [state.players],
+  );
+
+  const exactHitsByPlayer = useMemo(() => {
+    const counts: Record<number, number> = {};
+    for (const p of state.players) counts[p.id] = 0;
+    for (const entry of state.history) {
+      state.players.forEach((p, idx) => {
+        if (entry.bids[idx] === entry.tricksWon[idx]) {
+          counts[p.id] += 1;
+        }
+      });
+    }
+    return counts;
+  }, [state.players, state.history]);
+
+  const humanPrompt = () => {
+    if (state.phase === 'CHOOSE_TRUMP' && isHumanTurn) return 'Sua vez: escolha o trunfo';
+    if (state.phase === 'BIDDING' && isHumanTurn) return 'Sua vez: faça sua aposta';
+    if (state.phase === 'PLAYING' && isHumanTurn) {
+      return selectedCard ? 'Toque novamente para jogar' : 'Sua vez: escolha uma carta';
+    }
+    return null;
+  };
+
+  // Compute safe horizontal anchor for bot speech bubble (15%..85%)
+  const reactionAnchorPct = useMemo(() => {
+    if (!reaction) return 50;
+    const idx = opponents.findIndex((o) => o.id === reaction.playerId);
+    if (idx === -1 || opponents.length === 0) return 50;
+    const raw = ((idx + 0.5) / opponents.length) * 100;
+    return Math.max(18, Math.min(82, raw));
+  }, [reaction, opponents]);
+
+  return (
+    <div className="game-shell" data-theme={tableTheme}>
+      <div className="game-frame">
+        {/* Top HUD Bar */}
+        <header className="hud-bar">
+          <div className="hud-group">
+            <button
+              type="button"
+              className="px-btn px-btn--icon"
+              onClick={() => {
+                playClick();
+                setExitConfirmOpen(true);
+              }}
+              aria-label="Voltar ao menu"
+            >
+              <span style={{ width: 20, height: 20, display: 'block' }}>
+                <PixelSprite sprite={UI_ICON_SPRITES.home} />
+              </span>
+            </button>
+
+            <div className="hud-round">
+              <span className="hud-round__main">R{state.round}/{state.maxRounds}</span>
+              <span className="hud-round__sub">
+                V{Math.min(state.trickNumber, state.round)}/{state.round}
+              </span>
+            </div>
+
+            <div className="hud-trump" aria-label={state.trumpSuit ? `Trunfo: ${SUIT_INFO[state.trumpSuit].name}` : 'Sem trunfo'}>
+              {state.trumpCard ? (
+                <PixelCard card={state.trumpCard} size="xs" />
+              ) : (
+                <span style={{ width: 20, height: 20, display: 'block' }}>
+                  <PixelSprite sprite={UI_ICON_SPRITES.star} />
+                </span>
+              )}
+              <div className="hud-trump__label">
+                <span className="hud-trump__title">Trunfo</span>
+                <span
+                  className="hud-trump__value"
+                  style={{ color: state.trumpSuit ? SUIT_INFO[state.trumpSuit].light : 'var(--text-muted)' }}
+                >
+                  {state.trumpSuit ? SUIT_INFO[state.trumpSuit].shortName : 'SEM'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="hud-group">
+            <button
+              type="button"
+              className="px-btn px-btn--icon px-btn--sm"
+              onClick={() => {
+                playClick();
+                setSpeedFast((v) => !v);
+              }}
+              aria-label={speedFast ? 'Velocidade rápida ativada, alternar para normal' : 'Velocidade normal, alternar para rápida'}
+              aria-pressed={speedFast}
+              style={{ fontFamily: 'var(--font-display)', fontSize: '0.58rem', color: speedFast ? 'var(--gold-light)' : 'var(--text-primary)' }}
+            >
+              {speedFast ? '2x' : '1x'}
+            </button>
+
+            <button
+              type="button"
+              className="px-btn px-btn--icon"
+              onClick={() => {
+                playClick();
+                onOpenAudio();
+              }}
+              aria-label="Abrir configurações de som e música Lo-Fi"
+            >
+              <span style={{ width: 20, height: 20, display: 'block' }}>
+                <PixelSprite sprite={soundActive ? UI_ICON_SPRITES.soundOn : UI_ICON_SPRITES.soundOff} />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="px-btn px-btn--icon"
+              onClick={() => {
+                playClick();
+                setScoreboardOpen(true);
+              }}
+              aria-label="Abrir placar"
+            >
+              <span style={{ width: 20, height: 20, display: 'block' }}>
+                <PixelSprite sprite={UI_ICON_SPRITES.score} />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="px-btn px-btn--icon"
+              onClick={() => {
+                playClick();
+                onOpenLearn();
+              }}
+              aria-label="Abrir regras do jogo"
+            >
+              <span style={{ width: 20, height: 20, display: 'block' }}>
+                <PixelSprite sprite={UI_ICON_SPRITES.book} />
+              </span>
+            </button>
+          </div>
+        </header>
+
+        {/* Opponents Strip */}
+        <section className="opponents-strip" aria-label="Adversários">
+          {opponents.map((bot) => {
+            const isActive =
+              state.phase !== 'TRICK_RESULT' &&
+              state.phase !== 'ROUND_SUMMARY' &&
+              state.phase !== 'GAME_OVER' &&
+              state.currentPlayerIndex === bot.id;
+            const isDealer = state.dealerIndex === bot.id;
+            const avatar = AVATAR_SPRITES[bot.avatarId] ?? AVATAR_SPRITES['bot-aldric'];
+            const bidClass = getBidStatusClass(bot.tricksWon, bot.bid);
+
+            return (
+              <div
+                key={bot.id}
+                className={`seat-card ${isActive ? 'is-active' : ''}`}
+                aria-current={isActive ? 'true' : undefined}
+              >
+                <div className="seat-card__top">
+                  <div className="seat-avatar">
+                    <PixelSprite sprite={avatar} />
+                    {isDealer && (
+                      <span className="dealer-coin" title="Carteador">
+                        D
+                      </span>
+                    )}
+                  </div>
+                  <span className="seat-name">{bot.name}</span>
+                </div>
+                <div className="seat-stats">
+                  <span className="seat-score">{bot.score} pt</span>
+                  <span
+                    className={`seat-bid ${bidClass}`}
+                    title={bot.bid === null ? 'Ainda não apostou' : `Vazas ganhas / Aposta: ${bot.tricksWon} de ${bot.bid}`}
+                  >
+                    {bot.bid === null ? '?' : `${bot.tricksWon}/${bot.bid}`}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </section>
+
+        {/* Bot RPG Reaction Rail */}
+        <div className="reaction-rail" aria-live="polite">
+          {reaction && (
+            <div
+              key={reaction.key}
+              className="bot-bubble"
+              style={{ left: `${reactionAnchorPct}%` }}
+            >
+              {reaction.text}
+            </div>
+          )}
+        </div>
+
+        {/* Center Felt Arena */}
+        <main className="table-arena">
+          {achievementToast && (
+            <div className="achievement-toast" role="status" aria-live="polite">
+              <span className="achievement-toast__icon">
+                <PixelSprite sprite={UI_ICON_SPRITES.medal} />
+              </span>
+              <span>
+                <strong>Conquista:</strong> {achievementToast.title}
+              </span>
+            </div>
+          )}
+
+          <div className="arena-meta">
+            {ledSuit && (
+              <span className="led-pill" style={{ borderColor: SUIT_INFO[ledSuit].light }}>
+                <span className="led-pill__icon">
+                  <PixelSprite sprite={SUIT_ICON_SPRITES[ledSuit]} />
+                </span>
+                Naipe: {SUIT_INFO[ledSuit].name}
+              </span>
+            )}
+            {state.lastTrick.length > 0 && state.phase === 'PLAYING' && (
+              <button
+                type="button"
+                className="px-btn px-btn--sm"
+                onClick={() => {
+                  playClick();
+                  setLastTrickOpen(true);
+                }}
+              >
+                Última vaza
+              </button>
+            )}
+          </div>
+
+          <div
+            key={`${state.phase}-${state.currentPlayerIndex}-${state.lastTrickWinner ?? ''}`}
+            className="status-banner"
+            role="status"
+            aria-live="polite"
+          >
+            {humanPrompt() ?? state.statusMessage}
+          </div>
+
+          <div
+            className={`trick-zone ${state.phase === 'TRICK_RESULT' ? 'is-resolving' : ''}`}
+            aria-label="Cartas na mesa"
+          >
+            {state.currentTrick.length === 0 ? (
+              <p className="trick-empty">
+                {state.phase === 'BIDDING'
+                  ? 'Aguardando as apostas da rodada.'
+                  : state.phase === 'CHOOSE_TRUMP'
+                    ? 'Aguardando escolha do trunfo.'
+                    : 'Nenhuma carta jogada ainda nesta vaza.'}
+              </p>
+            ) : (
+              state.currentTrick.map((entry) => {
+                const isWinner = currentWinningPlayer === entry.playerIndex;
+                const player = state.players[entry.playerIndex];
+                const isTrumpCard =
+                  state.trumpSuit !== null &&
+                  entry.card.kind === 'suit' &&
+                  entry.card.suit === state.trumpSuit;
+                const originClass = getTrickOriginClass(entry.playerIndex, state.players.length);
+                const specialClass = entry.card.kind === 'jester' ? 'trick-slot--jester' : '';
+
+                return (
+                  <div
+                    key={`${state.round}-${state.trickNumber}-${entry.playerIndex}-${entry.card.id}`}
+                    className={`trick-slot ${originClass} ${specialClass} ${isWinner ? 'is-winner' : ''}`}
+                  >
+                    {entry.card.kind === 'wizard' && (
+                      <span className="wizard-sparkles" aria-hidden="true">
+                        <span className="wizard-spark" />
+                        <span className="wizard-spark" />
+                        <span className="wizard-spark" />
+                        <span className="wizard-spark" />
+                      </span>
+                    )}
+                    <PixelCard
+                      card={entry.card}
+                      size="sm"
+                      winning={isWinner}
+                      isTrump={isTrumpCard}
+                    />
+                    <span className="trick-slot__name">{player.name}</span>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {state.phase === 'TRICK_RESULT' && (
+            <button
+              type="button"
+              className="px-btn px-btn--primary trick-continue-btn"
+              onClick={() => {
+                playClick();
+                setReaction(null);
+                setState((curr) => resolveTrick(curr));
+              }}
+            >
+              {state.trickNumber < state.round
+                ? 'Próxima vaza'
+                : state.round < state.maxRounds
+                  ? 'Ver resultado da rodada'
+                  : 'Ver resultado final'}
+            </button>
+          )}
+        </main>
+
+        {/* Bottom Player Dock */}
+        <section className="player-dock" aria-label="Sua área">
+          <div className="human-bar">
+            <div className="human-bar__left">
+              <div className="seat-avatar" style={{ width: 28, height: 28 }}>
+                <PixelSprite sprite={AVATAR_SPRITES[human.avatarId] ?? AVATAR_SPRITES.hero} />
+                {state.dealerIndex === 0 && (
+                  <span className="dealer-coin" title="Você é o carteador">
+                    D
+                  </span>
+                )}
+              </div>
+              <div className="human-bar__info">
+                <span className="human-bar__name">{human.name}</span>
+                <span className="human-bar__score">{human.score} pontos</span>
+              </div>
+            </div>
+            <div className="human-bar__right">
+              {isHumanTurn && (
+                <button
+                  type="button"
+                  className={`px-btn px-btn--sm oracle-btn ${oracleAdvice ? 'is-active' : ''}`}
+                  onClick={handleToggleOracle}
+                  aria-pressed={Boolean(oracleAdvice)}
+                  aria-label="Pedir dica de estratégia ao Oráculo"
+                >
+                  <span style={{ width: 16, height: 16, display: 'inline-block', flexShrink: 0 }}>
+                    <PixelSprite sprite={UI_ICON_SPRITES.oracle} />
+                  </span>
+                  <span>Oráculo</span>
+                </button>
+              )}
+              <span className={`seat-bid ${getBidStatusClass(human.tricksWon, human.bid)}`} style={{ padding: '0.15rem 0.5rem', fontSize: 'var(--text-sm)' }}>
+                {human.bid === null ? 'Aposta: ?' : `Vazas: ${human.tricksWon}/${human.bid}`}
+              </span>
+            </div>
+          </div>
+
+          {oracleAdvice && (
+            <div className="oracle-bar" role="status">
+              <span className="oracle-bar__icon" aria-hidden="true">
+                <PixelSprite sprite={UI_ICON_SPRITES.oracle} />
+              </span>
+              <div className="oracle-bar__text">
+                <strong>{oracleAdvice.headline}</strong>
+                <span>{oracleAdvice.reason}</span>
+              </div>
+              <button
+                type="button"
+                className="px-btn px-btn--sm"
+                onClick={() => setOracleAdvice(null)}
+                aria-label="Fechar dica do Oráculo"
+              >
+                X
+              </button>
+            </div>
+          )}
+
+          {hintMessage && (
+            <div className="hint-bar" role="alert">
+              {hintMessage}
+            </div>
+          )}
+
+          {state.phase === 'CHOOSE_TRUMP' && isHumanTurn && (
+            <div className="action-tray">
+              <div className="action-tray__title">
+                <span>Saiu um Mago! Escolha o trunfo:</span>
+              </div>
+              <div className="trump-grid">
+                {SUITS.map((suit) => (
+                  <button
+                    key={suit}
+                    type="button"
+                    className={`trump-btn ${oracleAdvice?.recommendedSuit === suit ? 'is-recommended' : ''}`}
+                    style={{ backgroundColor: SUIT_INFO[suit].hex }}
+                    onClick={() => handleChooseTrump(suit)}
+                  >
+                    <span className="trump-btn__icon">
+                      <PixelSprite sprite={SUIT_ICON_SPRITES[suit]} />
+                    </span>
+                    {SUIT_INFO[suit].name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {state.phase === 'BIDDING' && isHumanTurn && (
+            <div className="action-tray">
+              <div className="action-tray__title">
+                <span>Quantas vazas você vai ganhar?</span>
+                <span className="action-tray__sub">
+                  Soma: {totalBidsSoFar}/{state.round}
+                </span>
+              </div>
+              <div className="bid-grid">
+                {Array.from({ length: state.round + 1 }, (_, n) => {
+                  const isForbidden = forbiddenHumanBid !== null && n === forbiddenHumanBid;
+                  const isRecommended = oracleAdvice?.recommendedBid === n;
+                  return (
+                    <button
+                      key={n}
+                      type="button"
+                      className={`bid-btn ${isForbidden ? 'is-forbidden' : ''} ${isRecommended ? 'is-recommended' : ''}`}
+                      aria-disabled={isForbidden || undefined}
+                      aria-label={isForbidden ? `Apostar ${n} (proibido pela regra de torneio)` : `Apostar ${n} vazas`}
+                      onClick={() => handleSubmitBid(n)}
+                    >
+                      {n}
+                    </button>
+                  );
+                })}
+              </div>
+              {forbiddenHumanBid !== null && (
+                <p className="action-tray__sub">
+                  Regra de torneio: aposta {forbiddenHumanBid} proibida (a soma não pode fechar {state.round}).
+                </p>
+              )}
+            </div>
+          )}
+
+          {state.phase === 'PLAYING' && isHumanTurn && selectedCard && (
+            <div className="action-tray confirm-bar">
+              <span style={{ fontWeight: 700, fontSize: 'var(--text-sm)' }}>
+                {getCardDisplayName(selectedCard)}
+              </span>
+              <div style={{ display: 'flex', gap: '0.4rem' }}>
+                <button
+                  type="button"
+                  className="px-btn px-btn--sm"
+                  onClick={() => {
+                    playClick();
+                    setSelectedCardId(null);
+                  }}
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  className="px-btn px-btn--primary px-btn--sm"
+                  onClick={() => executeHumanPlay(selectedCard)}
+                >
+                  Jogar carta
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="hand-scroller" role="group" aria-label="Suas cartas na mão">
+            {human.hand.map((card, idx) => {
+              const isLegal = state.phase === 'PLAYING' && isHumanTurn ? legalIds.has(card.id) : true;
+              const isDisabled = state.phase === 'PLAYING' && isHumanTurn && !isLegal;
+              const isTrumpCard =
+                state.trumpSuit !== null &&
+                card.kind === 'suit' &&
+                card.suit === state.trumpSuit;
+              const isRecommended = oracleAdvice?.recommendedCardId === card.id;
+              const dealDelay = DEAL_DELAYS[Math.min(idx, DEAL_DELAYS.length - 1)];
+
+              return (
+                <div
+                  key={`${state.round}-${card.id}`}
+                  className={`hand-card-wrap ${isRecommended ? 'is-recommended' : ''}`}
+                  style={{ animationDelay: `${dealDelay}ms` }}
+                >
+                  <PixelCard
+                    card={card}
+                    size="md"
+                    interactive
+                    isTrump={isTrumpCard}
+                    selected={selectedCardId === card.id}
+                    disabled={isDisabled}
+                    onClick={() => handleCardTap(card)}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      </div>
+
+      {/* Round Summary Modal */}
+      <PixelDialog
+        open={state.phase === 'ROUND_SUMMARY'}
+        title={`Fim da Rodada ${state.round}`}
+        titleId="round-summary-title"
+        closedBy="none"
+        showCloseButton={false}
+        footer={
+          <button
+            type="button"
+            className="px-btn px-btn--primary"
+            autoFocus
+            onClick={() => {
+              playClick();
+              setState((curr) => advanceToNextRound(curr));
+            }}
+          >
+            Próxima rodada (R{state.round + 1})
+          </button>
+        }
+      >
+        {lastHistoryEntry && (() => {
+          const maxScore = Math.max(...state.players.map((pl) => pl.score));
+          return (
+            <div className="round-summary-wrap">
+              <table className="round-summary-table">
+                <thead>
+                  <tr>
+                    <th scope="col" className="col-player">Jogador</th>
+                    <th scope="col" className="col-round">Rodada</th>
+                    <th scope="col" className="col-total">Geral</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {state.players.map((p, idx) => {
+                    const delta = lastHistoryEntry.roundPoints[idx];
+                    const hit = delta >= 0;
+                    const isLeader = p.score === maxScore;
+                    return (
+                      <tr key={p.id} className={p.isHuman ? 'is-human' : ''}>
+                        <td className="col-player">
+                          <div className="round-player-cell">
+                            <div className="seat-avatar" style={{ width: 26, height: 26 }}>
+                              <PixelSprite sprite={AVATAR_SPRITES[p.avatarId] ?? AVATAR_SPRITES['bot-aldric']} />
+                            </div>
+                            <div className="round-player-info">
+                              <strong>
+                                {p.name}
+                                {isLeader && (
+                                  <span className="round-leader-star" title="Líder atual"> ★</span>
+                                )}
+                              </strong>
+                              <span className="round-player-meta">
+                                Apostou {lastHistoryEntry.bids[idx]}, fez {lastHistoryEntry.tricksWon[idx]}
+                              </span>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="col-round">
+                          <span className={`summary-delta ${hit ? 'is-pos' : 'is-neg'}`}>
+                            {hit ? `+${delta}` : delta}
+                          </span>
+                        </td>
+                        <td className={`col-total ${isLeader ? 'is-leader' : ''}`}>
+                          <strong>{p.score} pt</strong>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          );
+        })()}
+      </PixelDialog>
+
+      {/* Game Over Modal */}
+      <PixelDialog
+        open={state.phase === 'GAME_OVER'}
+        title="Fim de Jogo!"
+        titleId="game-over-title"
+        closedBy="none"
+        showCloseButton={false}
+        footer={
+          <>
+            <button
+              type="button"
+              className="px-btn"
+              onClick={() => {
+                playClick();
+                onReturnHome();
+              }}
+            >
+              Menu Principal
+            </button>
+            <button
+              type="button"
+              className="px-btn px-btn--primary"
+              autoFocus
+              onClick={() => {
+                playClick();
+                onRestart();
+              }}
+            >
+              Jogar Novamente
+            </button>
+          </>
+        }
+      >
+        {rankedPlayers.length > 0 && (
+          <>
+            <div className="podium-banner">
+              <div className="podium-banner__trophy">
+                <PixelSprite sprite={UI_ICON_SPRITES.trophy} />
+              </div>
+              <div className="podium-banner__title">
+                {rankedPlayers[0].isHuman
+                  ? 'Vitória do Mestre!'
+                  : `${rankedPlayers[0].name} venceu!`}
+              </div>
+              <p style={{ color: 'var(--text-muted)', fontSize: 'var(--text-sm)' }}>
+                Pontuação campeã: {rankedPlayers[0].score} pontos
+              </p>
+            </div>
+
+            <div className="summary-list">
+              {rankedPlayers.map((p, rank) => (
+                <div
+                  key={p.id}
+                  className={`summary-row ${rank === 0 ? 'is-leader' : p.isHuman ? 'is-human' : ''}`}
+                >
+                  <strong style={{ fontFamily: 'var(--font-display)', fontSize: '0.72rem', color: rank === 0 ? 'var(--gold-light)' : 'var(--text-muted)' }}>
+                    {rank + 1}º
+                  </strong>
+                  <div>
+                    <strong>{p.name}</strong>
+                    <div style={{ fontSize: 'var(--text-sm)', color: 'var(--text-muted)' }}>
+                      {exactHitsByPlayer[p.id]}/{state.maxRounds} apostas exatas
+                    </div>
+                  </div>
+                  <span />
+                  <strong>{p.score} pt</strong>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </PixelDialog>
+
+      {/* Last Trick Peek Dialog */}
+      <PixelDialog
+        open={lastTrickOpen}
+        onClose={() => setLastTrickOpen(false)}
+        title="Última Vaza"
+        titleId="last-trick-title"
+        closedBy="any"
+        footer={
+          <button type="button" className="px-btn px-btn--primary" onClick={() => setLastTrickOpen(false)}>
+            Fechar
+          </button>
+        }
+      >
+        <div className="last-trick-row">
+          {state.lastTrick.map((entry) => {
+            const isWin = state.lastTrickWinner === entry.playerIndex;
+            return (
+              <div key={entry.playerIndex} className={`trick-slot ${isWin ? 'is-winner' : ''}`}>
+                <PixelCard card={entry.card} size="md" winning={isWin} />
+                <span className="trick-slot__name">{state.players[entry.playerIndex].name}</span>
+              </div>
+            );
+          })}
+        </div>
+      </PixelDialog>
+
+      {/* Exit Confirmation Dialog */}
+      <PixelDialog
+        open={exitConfirmOpen}
+        onClose={() => setExitConfirmOpen(false)}
+        title="Sair da Partida?"
+        titleId="exit-confirm-title"
+        closedBy="any"
+        footer={
+          <>
+            <button
+              type="button"
+              className="px-btn"
+              autoFocus
+              onClick={() => setExitConfirmOpen(false)}
+            >
+              Continuar jogando
+            </button>
+            <button
+              type="button"
+              className="px-btn px-btn--danger"
+              onClick={() => {
+                playClick();
+                setExitConfirmOpen(false);
+                onReturnHome();
+              }}
+            >
+              Sair ao menu
+            </button>
+          </>
+        }
+      >
+        <p>O progresso da partida atual será perdido se você voltar ao menu principal.</p>
+      </PixelDialog>
+
+      {/* Full Scoreboard Dialog */}
+      <ScoreboardDialog
+        open={scoreboardOpen}
+        onClose={() => setScoreboardOpen(false)}
+        state={state}
+      />
+    </div>
+  );
+}

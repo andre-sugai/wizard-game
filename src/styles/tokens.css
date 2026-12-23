@@ -1,0 +1,67 @@
+:root {
+  /* Palette: 16-bit Midnight Tavern & Emerald Felt */
+  --bg-night: #111526;
+  --bg-night-soft: #1b2138;
+  --bg-felt: #133229;
+  --bg-felt-mid: #1a4437;
+  --bg-felt-light: #225444;
+  --bg-wood: #331e18;
+  --bg-wood-light: #4e2e24;
+
+  /* Parchment & Card surfaces */
+  --parchment: #f4e8c1;
+  --parchment-mid: #e6d5a3;
+  --parchment-dark: #c7b179;
+  --ink: #1a1412;
+  --ink-muted: #524334;
+
+  /* Light text on dark surfaces (WCAG AA >= 4.5:1) */
+  --text-primary: #f6f1e3;
+  --text-muted: #c2c8dc;
+  --text-gold: #f7c948;
+
+  /* Accent & semantic colors */
+  --gold: #f4c430;
+  --gold-light: #ffe57f;
+  --gold-dark: #9e6d0b;
+  --arcane: #3b82f6;
+  --arcane-light: #7db4ff;
+  --arcane-dark: #163b80;
+  --success: #2ecc71;
+  --success-dark: #146338;
+  --danger: #e5484d;
+  --danger-dark: #7d191e;
+  --warn: #f59e0b;
+
+  /* Faction suit colors */
+  --suit-red: #d93840;
+  --suit-yellow: #d99a16;
+  --suit-green: #229954;
+  --suit-blue: #2b6cd4;
+
+  /* Typography: 2 families max, 3 body scales */
+  --font-display: 'Press Start 2P', monospace;
+  --font-body: 'VT323', monospace;
+
+  --text-heading: 1.5rem;
+  --text-body: 1.2rem;
+  --text-sm: 1.05rem;
+
+  /* Touch target minimum (WCAG 2.5.8 / 2.5.5) */
+  --target-size: 32px;
+
+  /* Pixel shadows & borders */
+  --pixel-border-dark: 0 0 0 2px #0a0d17;
+  --pixel-shadow-sm: 0 3px 0 #0a0d17;
+  --pixel-shadow-md: 0 4px 0 #0a0d17;
+  --pixel-shadow-lg: 0 6px 0 #080a12;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (pointer: coarse) {
+  :root {
+    --target-size: 44px;
+  }
+}

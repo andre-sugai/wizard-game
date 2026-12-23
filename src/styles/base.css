@@ -1,0 +1,335 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+  background-color: var(--bg-night);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 16px;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background-color: var(--bg-night);
+  background-image:
+    radial-gradient(circle at 50% 18%, rgba(43, 108, 212, 0.14), transparent 55%),
+    linear-gradient(180deg, var(--bg-night) 0%, #0d1220 100%);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  line-height: 1.4;
+  overflow-wrap: break-word;
+  overscroll-behavior: none;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  text-wrap: balance;
+  line-height: 1.3;
+}
+
+p,
+li {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  font-size: 1rem;
+  color: inherit;
+}
+
+button,
+a,
+[role='button'] {
+  touch-action: manipulation;
+}
+
+button,
+[role='button'],
+.pixel-card,
+.tab-btn,
+.option-pill {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+:where(button, select, input:not([type='checkbox'], [type='radio']), [role='button']) {
+  min-block-size: var(--target-size);
+  min-inline-size: var(--target-size);
+}
+
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+[tabindex='0']:focus-visible {
+  outline: 3px solid var(--gold-light);
+  outline-offset: 2px;
+}
+
+.pixel-sprite {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* ============================================================
+   16-bit Pixel Buttons
+   ============================================================ */
+.px-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.65rem 1rem;
+  border: 2px solid #0a0d17;
+  background-color: var(--bg-night-soft);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: var(--text-body);
+  line-height: 1.1;
+  cursor: pointer;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.3),
+    var(--pixel-shadow-sm);
+  transition:
+    transform 110ms var(--ease-out),
+    background-color 120ms var(--ease-out),
+    box-shadow 110ms var(--ease-out);
+}
+
+.px-btn:active:not(:disabled):not([aria-disabled='true']) {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 2px 0 rgba(0, 0, 0, 0.25),
+    0 1px 0 #0a0d17;
+}
+
+.px-btn:disabled,
+.px-btn[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.px-btn--primary {
+  background-color: var(--gold);
+  color: #1c1304;
+  border-color: #2b1a03;
+  box-shadow:
+    inset 0 3px 0 var(--gold-light),
+    inset 0 -4px 0 var(--gold-dark),
+    var(--pixel-shadow-md);
+}
+
+.px-btn--secondary {
+  background-color: var(--arcane);
+  color: #ffffff;
+  border-color: #0b1b3d;
+  box-shadow:
+    inset 0 3px 0 var(--arcane-light),
+    inset 0 -4px 0 var(--arcane-dark),
+    var(--pixel-shadow-md);
+}
+
+.px-btn--success {
+  background-color: var(--success);
+  color: #092414;
+  border-color: #092414;
+  box-shadow:
+    inset 0 3px 0 #7ef2a6,
+    inset 0 -4px 0 var(--success-dark),
+    var(--pixel-shadow-md);
+}
+
+.px-btn--danger {
+  background-color: var(--danger);
+  color: #ffffff;
+  border-color: #360a0d;
+  box-shadow:
+    inset 0 2px 0 #ff9497,
+    inset 0 -3px 0 var(--danger-dark),
+    var(--pixel-shadow-sm);
+}
+
+.px-btn--icon {
+  padding: 0.25rem;
+  min-inline-size: 36px;
+  min-block-size: 36px;
+  background-color: #1e2742;
+}
+
+@media (pointer: coarse) {
+  .px-btn--icon {
+    min-inline-size: 40px;
+    min-block-size: 40px;
+  }
+}
+
+.px-btn--full {
+  width: 100%;
+}
+
+.px-btn--sm {
+  padding: 0.4rem 0.65rem;
+  font-size: var(--text-sm);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .px-btn:hover:not(:disabled):not([aria-disabled='true']) {
+    transform: translateY(-1px);
+    filter: brightness(1.08);
+  }
+  .px-btn--primary:hover:not(:disabled) {
+    background-color: #ffda57;
+  }
+}
+
+/* ============================================================
+   Native <dialog> modal styling (Modern Web Guidance compliant)
+   ============================================================ */
+dialog.pixel-dialog {
+  padding: 0;
+  border: 4px solid var(--gold);
+  background-color: var(--bg-night-soft);
+  color: var(--text-primary);
+  max-width: min(560px, calc(100vw - 1.25rem));
+  width: 100%;
+  max-height: min(88dvh, 780px);
+  box-shadow:
+    0 0 0 3px #080a12,
+    0 10px 0 rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+
+dialog.pixel-dialog--wide {
+  max-width: min(680px, calc(100vw - 1rem));
+}
+
+dialog.pixel-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  opacity: 1;
+  transform: scale(1) translateY(0);
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 200ms var(--ease-out);
+}
+
+@starting-style {
+  dialog.pixel-dialog[open] {
+    opacity: 0;
+    transform: scale(0.95) translateY(8px);
+  }
+}
+
+dialog.pixel-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.pixel-dialog::backdrop {
+  background: rgba(6, 9, 18, 0.8);
+  opacity: 1;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  transition: opacity 180ms var(--ease-out);
+}
+
+@starting-style {
+  dialog.pixel-dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+.pixel-dialog__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  background-color: var(--bg-wood);
+  border-bottom: 3px solid #0a0d17;
+}
+
+.pixel-dialog__title {
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  color: var(--gold-light);
+  line-height: 1.35;
+}
+
+.pixel-dialog__body {
+  padding: 1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  flex: 1 1 auto;
+}
+
+.pixel-dialog__footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  justify-content: flex-end;
+  padding: 0.8rem 1rem;
+  padding-bottom: max(0.8rem, env(safe-area-inset-bottom, 0px));
+  background-color: #14192b;
+  border-top: 3px solid #0a0d17;
+}
+
+/* ============================================================
+   Reduced Motion
+   ============================================================ */
+@keyframes px-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hand-card-wrap,
+  .trick-slot,
+  .status-banner,
+  .podium-banner__trophy,
+  .bot-bubble,
+  .oracle-bar,
+  .achievement-toast {
+    animation-name: px-fade-in !important;
+    animation-delay: 0ms !important;
+    animation-duration: 160ms !important;
+  }
+
+  .trick-slot--jester .pixel-card {
+    animation: none !important;
+  }
+
+  .wizard-sparkles {
+    display: none !important;
+  }
+
+  dialog.pixel-dialog[open],
+  dialog.pixel-dialog::backdrop {
+    transform: none !important;
+    transition: opacity 160ms var(--ease-out) !important;
+  }
+}

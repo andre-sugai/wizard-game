@@ -1,0 +1,26 @@
+{
+  "name": "WIZARD 16-Bit: Jogo de Cartas",
+  "short_name": "WIZARD",
+  "description": "O clássico jogo de vaza em estilo 16 bits. Jogue contra o computador, aprenda as regras e desbloqueie conquistas.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "lang": "pt-BR",
+  "background_color": "#111526",
+  "theme_color": "#111526",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
