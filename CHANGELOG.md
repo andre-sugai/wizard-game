@@ -7,6 +7,11 @@ e este projeto adere ao [Semantic Versioning 2.0.0](https://semver.org/lang/pt-B
 
 ## [Não lançado]
 
+## [1.5.2] - 2026-12-23
+
+### Corrigido
+- Aumentado o contraste dos arcos de onda do ícone de volume (`soundOn`) usando dourado claro (`#ffe57f`) sobre o fundo escuro do botão.
+
 ## [1.5.1] - 2026-12-23
 
 ### Alterado
