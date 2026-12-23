@@ -13,12 +13,15 @@ import {
 } from './engine/stats';
 import { isSoundMuted, playClick, setSoundMuted } from './audio/sfx';
 import {
+  MusicTrackId,
+  getMusicTrack,
   getMusicVolume,
   isLofiPlaying,
   isMusicEnabled,
   pauseLofiForHiddenTab,
   resumeLofiForVisibleTab,
   setMusicEnabled,
+  setMusicTrack,
   setMusicVolume,
   startLofiMusic,
 } from './audio/lofiMusic';
@@ -82,6 +85,7 @@ export function App() {
   const [muted, setMuted] = useState<boolean>(() => isSoundMuted());
   const [musicEnabled, setMusicEnabledState] = useState<boolean>(() => isMusicEnabled());
   const [musicVolume, setMusicVolumeState] = useState<number>(() => getMusicVolume());
+  const [musicTrack, setMusicTrackState] = useState<MusicTrackId>(() => getMusicTrack());
 
   const toastTimerRef = useRef<number | null>(null);
 
@@ -222,6 +226,12 @@ export function App() {
     setMusicVolumeState(clamped);
   };
 
+  const handleMusicTrackChange = (track: MusicTrackId) => {
+    const next = setMusicTrack(track);
+    setMusicTrackState(next);
+    playClick();
+  };
+
   const soundActive = musicEnabled || !muted;
 
   return (
@@ -266,9 +276,11 @@ export function App() {
         onClose={() => setAudioOpen(false)}
         musicEnabled={musicEnabled}
         musicVolume={musicVolume}
+        musicTrack={musicTrack}
         sfxMuted={muted}
         onToggleMusic={handleToggleMusic}
         onMusicVolumeChange={handleMusicVolumeChange}
+        onMusicTrackChange={handleMusicTrackChange}
         onToggleSfx={handleToggleSfx}
       />
 

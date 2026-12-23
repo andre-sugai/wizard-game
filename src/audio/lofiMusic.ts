@@ -1,68 +1,326 @@
+export type MusicTrackId = 'tavern' | 'arcane' | 'forest' | 'forge';
+
+export interface MusicTrackMeta {
+  id: MusicTrackId;
+  title: string;
+  subtitle: string;
+  bpm: number;
+}
+
+type MelodyVoice = 'bell' | 'celesta' | 'flute' | 'chiptune';
+
+interface TrackDefinition extends MusicTrackMeta {
+  swingOffset: number;
+  vinyl: boolean;
+  masterFilterHz: number;
+  echoTime: number;
+  echoLevel: number;
+  chords: number[][];
+  bassRoots: number[];
+  bassSteps: number[];
+  bassWave: OscillatorType;
+  kickSteps: number[];
+  snareSteps: number[];
+  hatSteps: number[];
+  harpArpeggio: boolean;
+  melodyVoice: MelodyVoice;
+  melodyNotes: Record<number, number>;
+}
+
 const MUSIC_ENABLED_KEY = 'wizard16bit_music_enabled';
 const MUSIC_VOLUME_KEY = 'wizard16bit_music_volume';
+const MUSIC_TRACK_KEY = 'wizard16bit_music_track';
 const DEFAULT_VOLUME = 0.45;
+const DEFAULT_TRACK_ID: MusicTrackId = 'tavern';
 const MASTER_SCALE = 0.55;
 
-const BPM = 74;
-const SECONDS_PER_BEAT = 60 / BPM;
-const SIXTEENTH = SECONDS_PER_BEAT / 4;
-const SWING_OFFSET = 0.018;
 const SCHEDULE_INTERVAL_MS = 75;
 const SCHEDULE_AHEAD_SEC = 0.18;
 
-// Frequencies (Hz)
-const CHORDS: number[][] = [
-  // Dm9: D3, F3, A3, C4, E4
-  [146.83, 174.61, 220.0, 261.63, 329.63],
-  // G13: G2, F3, A3, B3, E4
-  [98.0, 174.61, 220.0, 246.94, 329.63],
-  // Cmaj9: C3, E3, G3, B3, D4
-  [130.81, 164.81, 196.0, 246.94, 293.66],
-  // Am9: A2, G3, B3, C4, E4
-  [110.0, 196.0, 246.94, 261.63, 329.63],
-];
-
-const BASS_ROOTS: number[] = [
-  73.42, // D2
-  49.0,  // G1
-  65.41, // C2
-  55.0,  // A1
-];
-
-// Sparse 8-bar pentatonic bell melody (step index inside 128-step loop -> Hz)
-const MELODY_NOTES: Record<number, number> = {
-  // Bar 0 (Dm9)
-  0: 659.25,  // E5
-  6: 587.33,  // D5
-  10: 523.25, // C5
-  // Bar 1 (G13)
-  18: 493.88, // B4
-  24: 587.33, // D5
-  // Bar 2 (Cmaj9)
-  32: 659.25, // E5
-  38: 783.99, // G5
-  44: 659.25, // E5
-  // Bar 3 (Am9)
-  50: 523.25, // C5
-  58: 440.0,  // A4
-  // Bar 4 (Dm9)
-  64: 587.33, // D5
-  70: 659.25, // E5
-  76: 783.99, // G5
-  // Bar 5 (G13)
-  82: 659.25, // E5
-  90: 587.33, // D5
-  // Bar 6 (Cmaj9)
-  96: 523.25, // C5
-  104: 587.33,// D5
-  110: 659.25,// E5
-  // Bar 7 (Am9)
-  116: 523.25,// C5
-  122: 493.88,// B4
+const TRACK_DEFINITIONS: Record<MusicTrackId, TrackDefinition> = {
+  tavern: {
+    id: 'tavern',
+    title: 'Taverna Lo-Fi',
+    subtitle: 'Jazz suave com Rhodes e vinil',
+    bpm: 74,
+    swingOffset: 0.018,
+    vinyl: true,
+    masterFilterHz: 2600,
+    echoTime: 0.28,
+    echoLevel: 0.32,
+    chords: [
+      // Dm9: D3, F3, A3, C4, E4
+      [146.83, 174.61, 220.0, 261.63, 329.63],
+      // G13: G2, F3, A3, B3, E4
+      [98.0, 174.61, 220.0, 246.94, 329.63],
+      // Cmaj9: C3, E3, G3, B3, D4
+      [130.81, 164.81, 196.0, 246.94, 293.66],
+      // Am9: A2, G3, B3, C4, E4
+      [110.0, 196.0, 246.94, 261.63, 329.63],
+    ],
+    bassRoots: [
+      73.42, // D2
+      49.0,  // G1
+      65.41, // C2
+      55.0,  // A1
+    ],
+    bassSteps: [0, 10],
+    bassWave: 'sine',
+    kickSteps: [0, 7, 10],
+    snareSteps: [4, 12],
+    hatSteps: [0, 2, 4, 6, 8, 10, 12, 14],
+    harpArpeggio: false,
+    melodyVoice: 'bell',
+    // Sparse 8-bar pentatonic bell melody (step index inside 128-step loop -> Hz)
+    melodyNotes: {
+      // Bar 0 (Dm9)
+      0: 659.25,  // E5
+      6: 587.33,  // D5
+      10: 523.25, // C5
+      // Bar 1 (G13)
+      18: 493.88, // B4
+      24: 587.33, // D5
+      // Bar 2 (Cmaj9)
+      32: 659.25, // E5
+      38: 783.99, // G5
+      44: 659.25, // E5
+      // Bar 3 (Am9)
+      50: 523.25, // C5
+      58: 440.0,  // A4
+      // Bar 4 (Dm9)
+      64: 587.33, // D5
+      70: 659.25, // E5
+      76: 783.99, // G5
+      // Bar 5 (G13)
+      82: 659.25, // E5
+      90: 587.33, // D5
+      // Bar 6 (Cmaj9)
+      96: 523.25, // C5
+      104: 587.33,// D5
+      110: 659.25,// E5
+      // Bar 7 (Am9)
+      116: 523.25,// C5
+      122: 493.88,// B4
+    },
+  },
+  arcane: {
+    id: 'arcane',
+    title: 'Torre Arcana',
+    subtitle: 'Celesta mística em compasso etéreo',
+    bpm: 66,
+    swingOffset: 0.008,
+    vinyl: false,
+    masterFilterHz: 3200,
+    echoTime: 0.36,
+    echoLevel: 0.4,
+    chords: [
+      // Em9: E3, G3, B3, D4, F#4
+      [164.81, 196.0, 246.94, 293.66, 369.99],
+      // Cmaj9: C3, E3, G3, B3, D4
+      [130.81, 164.81, 196.0, 246.94, 293.66],
+      // Am9: A2, C3, E3, G3, B3
+      [110.0, 130.81, 164.81, 196.0, 246.94],
+      // Bm7: B2, D3, F#3, A3, D4
+      [123.47, 146.83, 185.0, 220.0, 293.66],
+    ],
+    bassRoots: [
+      82.41, // E2
+      65.41, // C2
+      55.0,  // A1
+      61.74, // B1
+    ],
+    bassSteps: [0, 8],
+    bassWave: 'sine',
+    kickSteps: [0],
+    snareSteps: [12],
+    hatSteps: [0, 4, 8, 12],
+    harpArpeggio: false,
+    melodyVoice: 'celesta',
+    melodyNotes: {
+      // Bar 0 (Em9)
+      0: 739.99,  // F#5
+      4: 659.25,  // E5
+      10: 587.33, // D5
+      // Bar 1 (Cmaj9)
+      16: 493.88, // B4
+      22: 587.33, // D5
+      28: 659.25, // E5
+      // Bar 2 (Am9)
+      32: 523.25, // C5
+      38: 493.88, // B4
+      44: 440.0,  // A4
+      // Bar 3 (Bm7)
+      48: 587.33, // D5
+      56: 739.99, // F#5
+      // Bar 4 (Em9)
+      64: 783.99, // G5
+      70: 739.99, // F#5
+      76: 659.25, // E5
+      // Bar 5 (Cmaj9)
+      80: 659.25, // E5
+      86: 587.33, // D5
+      92: 493.88, // B4
+      // Bar 6 (Am9)
+      96: 523.25, // C5
+      102: 659.25,// E5
+      108: 587.33,// D5
+      // Bar 7 (Bm7)
+      112: 493.88,// B4
+      120: 587.33,// D5
+    },
+  },
+  forest: {
+    id: 'forest',
+    title: 'Bosque dos Elfos',
+    subtitle: 'Harpa e flauta élfica de RPG 16-bit',
+    bpm: 84,
+    swingOffset: 0.012,
+    vinyl: false,
+    masterFilterHz: 3000,
+    echoTime: 0.26,
+    echoLevel: 0.3,
+    chords: [
+      // Fmaj9: F3, A3, C4, E4, G4
+      [174.61, 220.0, 261.63, 329.63, 392.0],
+      // G6: G2, B2, D3, E3, B3
+      [98.0, 123.47, 146.83, 164.81, 246.94],
+      // Em7: E3, G3, B3, D4, G4
+      [164.81, 196.0, 246.94, 293.66, 392.0],
+      // Am9: A2, C3, E3, G3, B3
+      [110.0, 130.81, 164.81, 196.0, 246.94],
+    ],
+    bassRoots: [
+      87.31, // F2
+      98.0,  // G2
+      82.41, // E2
+      110.0, // A2
+    ],
+    bassSteps: [0, 6, 12],
+    bassWave: 'sine',
+    kickSteps: [0, 6],
+    snareSteps: [8],
+    hatSteps: [0, 4, 8, 12],
+    harpArpeggio: true,
+    melodyVoice: 'flute',
+    melodyNotes: {
+      // Bar 0 (Fmaj9)
+      0: 523.25,  // C5
+      6: 659.25,  // E5
+      12: 587.33, // D5
+      // Bar 1 (G6)
+      16: 493.88, // B4
+      22: 587.33, // D5
+      28: 659.25, // E5
+      // Bar 2 (Em7)
+      32: 783.99, // G5
+      38: 659.25, // E5
+      44: 587.33, // D5
+      // Bar 3 (Am9)
+      48: 523.25, // C5
+      56: 440.0,  // A4
+      // Bar 4 (Fmaj9)
+      64: 659.25, // E5
+      70: 783.99, // G5
+      76: 880.0,  // A5
+      // Bar 5 (G6)
+      80: 783.99, // G5
+      86: 659.25, // E5
+      92: 587.33, // D5
+      // Bar 6 (Em7)
+      96: 659.25, // E5
+      104: 587.33,// D5
+      110: 493.88,// B4
+      // Bar 7 (Am9)
+      112: 523.25,// C5
+      120: 440.0, // A4
+    },
+  },
+  forge: {
+    id: 'forge',
+    title: 'Duelo na Forja',
+    subtitle: 'Groove 16-bit energético para duelos',
+    bpm: 94,
+    swingOffset: 0.015,
+    vinyl: false,
+    masterFilterHz: 2900,
+    echoTime: 0.22,
+    echoLevel: 0.24,
+    chords: [
+      // Dm7: D3, F3, A3, C4
+      [146.83, 174.61, 220.0, 261.63],
+      // Fmaj7: F3, A3, C4, E4
+      [174.61, 220.0, 261.63, 329.63],
+      // Gm7: G2, Bb2, D3, F3
+      [98.0, 116.54, 146.83, 174.61],
+      // A7sus4: A2, D3, E3, G3
+      [110.0, 146.83, 164.81, 196.0],
+    ],
+    bassRoots: [
+      73.42, // D2
+      87.31, // F2
+      98.0,  // G2
+      110.0, // A2
+    ],
+    bassSteps: [0, 6, 10, 14],
+    bassWave: 'triangle',
+    kickSteps: [0, 3, 8, 10],
+    snareSteps: [4, 12],
+    hatSteps: [0, 2, 4, 6, 8, 10, 12, 14],
+    harpArpeggio: false,
+    melodyVoice: 'chiptune',
+    melodyNotes: {
+      // Bar 0 (Dm7)
+      0: 587.33,  // D5
+      3: 659.25,  // E5
+      6: 698.46,  // F5
+      10: 587.33, // D5
+      14: 523.25, // C5
+      // Bar 1 (Fmaj7)
+      16: 698.46, // F5
+      20: 659.25, // E5
+      24: 587.33, // D5
+      28: 523.25, // C5
+      // Bar 2 (Gm7)
+      32: 466.16, // Bb4
+      36: 587.33, // D5
+      40: 783.99, // G5
+      44: 698.46, // F5
+      // Bar 3 (A7sus4)
+      48: 659.25, // E5
+      52: 587.33, // D5
+      56: 440.0,  // A4
+      // Bar 4 (Dm7)
+      64: 587.33, // D5
+      68: 698.46, // F5
+      72: 880.0,  // A5
+      76: 783.99, // G5
+      // Bar 5 (Fmaj7)
+      80: 698.46, // F5
+      86: 659.25, // E5
+      90: 587.33, // D5
+      // Bar 6 (Gm7)
+      96: 783.99, // G5
+      100: 698.46,// F5
+      104: 587.33,// D5
+      108: 466.16,// Bb4
+      // Bar 7 (A7sus4)
+      112: 587.33,// D5
+      116: 659.25,// E5
+      122: 440.0, // A4
+    },
+  },
 };
+
+export const MUSIC_TRACKS: readonly MusicTrackMeta[] = (
+  ['tavern', 'arcane', 'forest', 'forge'] as const
+).map((id) => {
+  const { title, subtitle, bpm } = TRACK_DEFINITIONS[id];
+  return { id, title, subtitle, bpm };
+});
 
 let enabledCache: boolean | null = null;
 let volumeCache: number | null = null;
+let trackCache: MusicTrackId | null = null;
 
 let musicCtx: AudioContext | null = null;
 let masterFilter: BiquadFilterNode | null = null;
@@ -76,6 +334,10 @@ let playing = false;
 let pausedByVisibility = false;
 let nextNoteTime = 0;
 let currentStep = 0;
+
+export function isValidMusicTrack(value: string): value is MusicTrackId {
+  return value === 'tavern' || value === 'arcane' || value === 'forest' || value === 'forge';
+}
 
 export function clampVolume(value: number): number {
   if (!Number.isFinite(value)) return DEFAULT_VOLUME;
@@ -136,6 +398,58 @@ export function setMusicVolume(volume: number): number {
     masterGain.gain.setTargetAtTime(Math.max(0.0001, clamped * MASTER_SCALE), musicCtx.currentTime, 0.04);
   }
   return clamped;
+}
+
+export function getMusicTrack(): MusicTrackId {
+  if (trackCache !== null) return trackCache;
+  if (typeof window === 'undefined') return DEFAULT_TRACK_ID;
+  try {
+    const raw = window.localStorage.getItem(MUSIC_TRACK_KEY);
+    trackCache = raw && isValidMusicTrack(raw) ? raw : DEFAULT_TRACK_ID;
+  } catch {
+    trackCache = DEFAULT_TRACK_ID;
+  }
+  return trackCache;
+}
+
+function getActiveTrack(): TrackDefinition {
+  return TRACK_DEFINITIONS[getMusicTrack()];
+}
+
+function applyTrackAudioSettings(ctx: AudioContext, track: TrackDefinition): void {
+  const now = ctx.currentTime;
+  if (masterFilter) {
+    masterFilter.frequency.setTargetAtTime(track.masterFilterHz, now, 0.08);
+  }
+  if (echoDelay) {
+    echoDelay.delayTime.setTargetAtTime(track.echoTime, now, 0.08);
+  }
+  if (echoGain) {
+    echoGain.gain.setTargetAtTime(track.echoLevel, now, 0.08);
+  }
+  if (track.vinyl) {
+    startVinylCrackle(ctx);
+  } else {
+    stopVinylCrackle();
+  }
+}
+
+export function setMusicTrack(trackId: MusicTrackId): MusicTrackId {
+  const normalized: MusicTrackId = isValidMusicTrack(trackId) ? trackId : DEFAULT_TRACK_ID;
+  trackCache = normalized;
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(MUSIC_TRACK_KEY, normalized);
+    } catch {
+      // ignore storage errors
+    }
+  }
+  if (musicCtx && playing) {
+    applyTrackAudioSettings(musicCtx, TRACK_DEFINITIONS[normalized]);
+    currentStep = 0;
+    nextNoteTime = musicCtx.currentTime + 0.06;
+  }
+  return normalized;
 }
 
 export function isLofiPlaying(): boolean {
@@ -278,20 +592,53 @@ function scheduleChord(ctx: AudioContext, freqs: number[], startTime: number, du
   });
 }
 
-function scheduleBass(ctx: AudioContext, freq: number, startTime: number, duration: number): void {
+function scheduleHarpPluck(ctx: AudioContext, freq: number, startTime: number): void {
+  if (!masterFilter || !echoDelay) return;
+  const osc = ctx.createOscillator();
+  const filter = ctx.createBiquadFilter();
+  const env = ctx.createGain();
+
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(freq * 2, startTime);
+
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(2200, startTime);
+  filter.frequency.exponentialRampToValueAtTime(750, startTime + 0.42);
+
+  env.gain.setValueAtTime(0.0001, startTime);
+  env.gain.linearRampToValueAtTime(0.036, startTime + 0.008);
+  env.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.44);
+
+  osc.connect(filter);
+  filter.connect(env);
+  env.connect(masterFilter);
+  env.connect(echoDelay);
+
+  osc.start(startTime);
+  osc.stop(startTime + 0.46);
+}
+
+function scheduleBass(
+  ctx: AudioContext,
+  freq: number,
+  startTime: number,
+  duration: number,
+  wave: OscillatorType,
+): void {
   if (!masterFilter) return;
   const osc = ctx.createOscillator();
   const filter = ctx.createBiquadFilter();
   const env = ctx.createGain();
 
-  osc.type = 'sine';
+  osc.type = wave;
   osc.frequency.setValueAtTime(freq, startTime);
 
   filter.type = 'lowpass';
-  filter.frequency.setValueAtTime(280, startTime);
+  filter.frequency.setValueAtTime(wave === 'triangle' ? 380 : 280, startTime);
 
+  const peak = wave === 'triangle' ? 0.14 : 0.18;
   env.gain.setValueAtTime(0.0001, startTime);
-  env.gain.linearRampToValueAtTime(0.18, startTime + 0.025);
+  env.gain.linearRampToValueAtTime(peak, startTime + 0.025);
   env.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
 
   osc.connect(filter);
@@ -368,8 +715,105 @@ function scheduleHat(ctx: AudioContext, startTime: number, strong: boolean): voi
   src.stop(startTime + 0.055);
 }
 
-function scheduleBell(ctx: AudioContext, freq: number, startTime: number): void {
+function scheduleMelody(
+  ctx: AudioContext,
+  freq: number,
+  startTime: number,
+  voice: MelodyVoice,
+): void {
   if (!masterFilter || !echoDelay) return;
+
+  if (voice === 'celesta') {
+    const osc = ctx.createOscillator();
+    const overtone = ctx.createOscillator();
+    const env = ctx.createGain();
+    const overEnv = ctx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, startTime);
+
+    overtone.type = 'sine';
+    overtone.frequency.setValueAtTime(freq * 2, startTime);
+
+    env.gain.setValueAtTime(0.0001, startTime);
+    env.gain.linearRampToValueAtTime(0.046, startTime + 0.01);
+    env.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.85);
+
+    overEnv.gain.setValueAtTime(0.0001, startTime);
+    overEnv.gain.linearRampToValueAtTime(0.018, startTime + 0.008);
+    overEnv.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.45);
+
+    osc.connect(env);
+    overtone.connect(overEnv);
+    overEnv.connect(env);
+    env.connect(masterFilter);
+    env.connect(echoDelay);
+
+    osc.start(startTime);
+    overtone.start(startTime);
+    osc.stop(startTime + 0.88);
+    overtone.stop(startTime + 0.48);
+    return;
+  }
+
+  if (voice === 'flute') {
+    const osc = ctx.createOscillator();
+    const breath = ctx.createOscillator();
+    const breathGain = ctx.createGain();
+    const env = ctx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, startTime);
+
+    breath.type = 'triangle';
+    breath.frequency.setValueAtTime(freq, startTime);
+    breathGain.gain.setValueAtTime(0.16, startTime);
+
+    env.gain.setValueAtTime(0.0001, startTime);
+    env.gain.linearRampToValueAtTime(0.052, startTime + 0.065);
+    env.gain.exponentialRampToValueAtTime(0.03, startTime + 0.35);
+    env.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.68);
+
+    osc.connect(env);
+    breath.connect(breathGain);
+    breathGain.connect(env);
+    env.connect(masterFilter);
+    env.connect(echoDelay);
+
+    osc.start(startTime);
+    breath.start(startTime);
+    osc.stop(startTime + 0.72);
+    breath.stop(startTime + 0.72);
+    return;
+  }
+
+  if (voice === 'chiptune') {
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const env = ctx.createGain();
+
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(freq, startTime);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1600, startTime);
+
+    env.gain.setValueAtTime(0.0001, startTime);
+    env.gain.linearRampToValueAtTime(0.032, startTime + 0.008);
+    env.gain.exponentialRampToValueAtTime(0.012, startTime + 0.14);
+    env.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.28);
+
+    osc.connect(filter);
+    filter.connect(env);
+    env.connect(masterFilter);
+    env.connect(echoDelay);
+
+    osc.start(startTime);
+    osc.stop(startTime + 0.3);
+    return;
+  }
+
+  // Default: soft tavern bell
   const osc = ctx.createOscillator();
   const env = ctx.createGain();
 
@@ -388,51 +832,67 @@ function scheduleBell(ctx: AudioContext, freq: number, startTime: number): void 
   osc.stop(startTime + 0.58);
 }
 
-function scheduleStep(ctx: AudioContext, step: number, baseTime: number): void {
-  const swing = step % 2 === 1 ? SWING_OFFSET : 0;
+function scheduleStep(
+  ctx: AudioContext,
+  track: TrackDefinition,
+  step: number,
+  baseTime: number,
+  secondsPerBeat: number,
+): void {
+  const swing = step % 2 === 1 ? track.swingOffset : 0;
   const t = baseTime + swing;
   const barIn4 = Math.floor(step / 16) % 4;
   const stepInBar = step % 16;
+  const chord = track.chords[barIn4];
 
-  // Rhodes chord on downbeat of each bar
+  // Chord pad on downbeat of each bar
   if (stepInBar === 0) {
-    scheduleChord(ctx, CHORDS[barIn4], t, SECONDS_PER_BEAT * 3.85);
+    scheduleChord(ctx, chord, t, secondsPerBeat * 3.85);
   }
 
-  // Sub-bass on beat 1 and beat 3.5
-  if (stepInBar === 0) {
-    scheduleBass(ctx, BASS_ROOTS[barIn4], t, SECONDS_PER_BEAT * 1.9);
-  } else if (stepInBar === 10) {
-    scheduleBass(ctx, BASS_ROOTS[barIn4], t, SECONDS_PER_BEAT * 1.15);
+  // Plucked harp arpeggio on forest track
+  if (track.harpArpeggio && stepInBar % 4 === 0) {
+    const arpIdx = Math.floor(stepInBar / 4) % chord.length;
+    scheduleHarpPluck(ctx, chord[arpIdx], t);
   }
 
-  // Pillowy Lo-Fi kick
-  if (stepInBar === 0 || stepInBar === 7 || stepInBar === 10) {
+  // Bassline
+  if (track.bassSteps.includes(stepInBar)) {
+    const duration = stepInBar === 0 ? secondsPerBeat * 1.9 : secondsPerBeat * 1.15;
+    scheduleBass(ctx, track.bassRoots[barIn4], t, duration, track.bassWave);
+  }
+
+  // Kick
+  if (track.kickSteps.includes(stepInBar)) {
     scheduleKick(ctx, t);
   }
 
-  // Soft rim / snare on beats 2 and 4
-  if (stepInBar === 4 || stepInBar === 12) {
+  // Soft snare / rim
+  if (track.snareSteps.includes(stepInBar)) {
     scheduleSnare(ctx, t);
   }
 
-  // Dusty 8th-note hi-hats
-  if (stepInBar % 2 === 0) {
+  // Hi-hats
+  if (track.hatSteps.includes(stepInBar)) {
     scheduleHat(ctx, t, stepInBar % 4 === 0);
   }
 
-  // Sparse 8-bar bell melody
-  const melodyFreq = MELODY_NOTES[step % 128];
+  // 8-bar melody
+  const melodyFreq = track.melodyNotes[step % 128];
   if (melodyFreq !== undefined) {
-    scheduleBell(ctx, melodyFreq, t);
+    scheduleMelody(ctx, melodyFreq, t, track.melodyVoice);
   }
 }
 
 function tickScheduler(): void {
   if (!musicCtx || !playing) return;
+  const track = getActiveTrack();
+  const secondsPerBeat = 60 / track.bpm;
+  const sixteenth = secondsPerBeat / 4;
+
   while (nextNoteTime < musicCtx.currentTime + SCHEDULE_AHEAD_SEC) {
-    scheduleStep(musicCtx, currentStep, nextNoteTime);
-    nextNoteTime += SIXTEENTH;
+    scheduleStep(musicCtx, track, currentStep, nextNoteTime, secondsPerBeat);
+    nextNoteTime += sixteenth;
     currentStep = (currentStep + 1) % 128;
   }
 }
@@ -456,7 +916,7 @@ export function startLofiMusic(): void {
   currentStep = 0;
   nextNoteTime = ctx.currentTime + 0.06;
   masterGain.gain.setTargetAtTime(Math.max(0.0001, getMusicVolume() * MASTER_SCALE), ctx.currentTime, 0.12);
-  startVinylCrackle(ctx);
+  applyTrackAudioSettings(ctx, getActiveTrack());
 
   if (schedulerId === null) {
     schedulerId = window.setInterval(tickScheduler, SCHEDULE_INTERVAL_MS);

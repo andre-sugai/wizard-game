@@ -41,6 +41,7 @@ import { PixelDialog } from './PixelDialog';
 import { PixelSprite } from './PixelSprite';
 import { ScoreboardDialog } from './ScoreboardDialog';
 import { TooltipButton } from './TooltipButton';
+import { VictoryConfetti } from './VictoryConfetti';
 
 const DEAL_DELAYS = [0, 42, 76, 104, 126, 144, 158, 170] as const;
 
@@ -385,6 +386,8 @@ export function GameTable({
     () => [...state.players].sort((a, b) => b.score - a.score || a.id - b.id),
     [state.players],
   );
+  const humanWon =
+    state.phase === 'GAME_OVER' && rankedPlayers.length > 0 && rankedPlayers[0].isHuman;
 
   const exactHitsByPlayer = useMemo(() => {
     const counts: Record<number, number> = {};
@@ -1042,6 +1045,8 @@ export function GameTable({
           </>
         )}
       </PixelDialog>
+
+      <VictoryConfetti active={humanWon} />
 
       {/* Last Trick Peek Dialog */}
       <PixelDialog

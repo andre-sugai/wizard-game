@@ -1,3 +1,4 @@
+import { MUSIC_TRACKS, MusicTrackId } from '../audio/lofiMusic';
 import { playClick } from '../audio/sfx';
 import { PixelDialog } from './PixelDialog';
 
@@ -6,9 +7,11 @@ interface AudioDialogProps {
   onClose: () => void;
   musicEnabled: boolean;
   musicVolume: number;
+  musicTrack: MusicTrackId;
   sfxMuted: boolean;
   onToggleMusic: (enabled: boolean) => void;
   onMusicVolumeChange: (volume: number) => void;
+  onMusicTrackChange: (track: MusicTrackId) => void;
   onToggleSfx: () => void;
 }
 
@@ -17,12 +20,15 @@ export function AudioDialog({
   onClose,
   musicEnabled,
   musicVolume,
+  musicTrack,
   sfxMuted,
   onToggleMusic,
   onMusicVolumeChange,
+  onMusicTrackChange,
   onToggleSfx,
 }: AudioDialogProps) {
   const percent = Math.round(musicVolume * 100);
+  const activeTrack = MUSIC_TRACKS.find((t) => t.id === musicTrack) ?? MUSIC_TRACKS[0];
 
   return (
     <PixelDialog
@@ -47,9 +53,9 @@ export function AudioDialog({
       <div className="audio-section">
         <label className="switch-row audio-card">
           <span className="switch-row__text">
-            <strong>Música Lo-Fi</strong>
+            <strong>Música de fundo</strong>
             <span className="switch-row__sub">
-              {musicEnabled ? 'Ativada (trilha suave de fundo)' : 'Desativada'}
+              {musicEnabled ? `Ativada · ${activeTrack.title}` : 'Desativada'}
             </span>
           </span>
           <input
@@ -58,6 +64,34 @@ export function AudioDialog({
             onChange={(e) => onToggleMusic(e.target.checked)}
           />
         </label>
+
+        <fieldset className={`audio-card track-picker ${!musicEnabled ? 'is-muted' : ''}`}>
+          <legend className="config-label">Trilha sonora</legend>
+          <div className="track-grid">
+            {MUSIC_TRACKS.map((track) => {
+              const selected = musicTrack === track.id;
+              return (
+                <label
+                  key={track.id}
+                  className={`track-option ${selected ? 'is-active' : ''}`}
+                >
+                  <input
+                    type="radio"
+                    name="musicTrack"
+                    value={track.id}
+                    checked={selected}
+                    onChange={() => onMusicTrackChange(track.id)}
+                  />
+                  <span className="track-option__header">
+                    <strong>{track.title}</strong>
+                    <span className="track-option__bpm">{track.bpm} BPM</span>
+                  </span>
+                  <span className="track-option__sub">{track.subtitle}</span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
 
         <div className={`audio-card volume-row ${!musicEnabled ? 'is-muted' : ''}`}>
           <div className="volume-row__header">

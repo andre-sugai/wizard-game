@@ -430,7 +430,8 @@ dialog.pixel-dialog::backdrop {
     animation: none !important;
   }
 
-  .wizard-sparkles {
+  .wizard-sparkles,
+  .victory-confetti {
     display: none !important;
   }
 

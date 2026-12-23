@@ -51,40 +51,6 @@ export function TitleScreen({
 
   return (
     <main className="title-screen">
-      <TooltipButton
-        type="button"
-        className="px-btn px-btn--sm title-stats-btn"
-        onClick={() => {
-          playClick();
-          onOpenStats();
-        }}
-        aria-label={`Recordes e conquistas: ${unlockedCount} de ${totalAchievements} desbloqueadas`}
-        tooltip="Ver recordes, histórico de partidas e conquistas"
-        tooltipPlacement="bottom-start"
-      >
-        <span style={{ width: 16, height: 16, display: 'inline-block', flexShrink: 0 }}>
-          <PixelSprite sprite={UI_ICON_SPRITES.trophy} />
-        </span>
-        <span>{unlockedCount}/{totalAchievements}</span>
-      </TooltipButton>
-
-      <TooltipButton
-        type="button"
-        className={`px-btn px-btn--sm title-audio-btn ${musicEnabled ? 'is-on' : 'is-off'}`}
-        onClick={() => {
-          playClick();
-          onOpenAudio();
-        }}
-        aria-label="Configurar música Lo-Fi e volume"
-        tooltip="Configurar música Lo-Fi, volume e efeitos sonoros"
-        tooltipPlacement="bottom-end"
-      >
-        <span style={{ width: 16, height: 16, display: 'inline-block', flexShrink: 0 }}>
-          <PixelSprite sprite={UI_ICON_SPRITES.music} />
-        </span>
-        <span>{musicEnabled ? 'Lo-Fi ON' : 'Lo-Fi OFF'}</span>
-      </TooltipButton>
-
       <header className="title-hero">
         <h1 className="title-wordmark">WIZARD</h1>
         <p className="title-tagline">
@@ -269,6 +235,42 @@ export function TitleScreen({
           >
             Jogar contra o Computador
           </button>
+
+          <div className="title-utility-row">
+            <TooltipButton
+              type="button"
+              className="px-btn px-btn--sm title-stats-btn"
+              onClick={() => {
+                playClick();
+                onOpenStats();
+              }}
+              aria-label={`Recordes e conquistas: ${unlockedCount} de ${totalAchievements} desbloqueadas`}
+              tooltip="Ver recordes, histórico de partidas e conquistas"
+              tooltipPlacement="top"
+            >
+              <span style={{ width: 16, height: 16, display: 'inline-block', flexShrink: 0 }}>
+                <PixelSprite sprite={UI_ICON_SPRITES.trophy} />
+              </span>
+              <span>Conquistas {unlockedCount}/{totalAchievements}</span>
+            </TooltipButton>
+
+            <TooltipButton
+              type="button"
+              className={`px-btn px-btn--sm title-audio-btn ${musicEnabled ? 'is-on' : 'is-off'}`}
+              onClick={() => {
+                playClick();
+                onOpenAudio();
+              }}
+              aria-label="Configurar música, trilhas e volume"
+              tooltip="Escolher trilha sonora, volume e efeitos sonoros"
+              tooltipPlacement="top"
+            >
+              <span style={{ width: 16, height: 16, display: 'inline-block', flexShrink: 0 }}>
+                <PixelSprite sprite={UI_ICON_SPRITES.music} />
+              </span>
+              <span>{musicEnabled ? 'Música ON' : 'Música OFF'}</span>
+            </TooltipButton>
+          </div>
 
           <button
             type="button"

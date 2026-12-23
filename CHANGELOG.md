@@ -7,6 +7,21 @@ e este projeto adere ao [Semantic Versioning 2.0.0](https://semver.org/lang/pt-B
 
 ## [Não lançado]
 
+## [1.5.1] - 2026-12-23
+
+### Alterado
+- Movidos os botões de Conquistas e Música da tela inicial para dentro do painel central, logo abaixo de *Jogar contra o Computador*.
+
+## [1.5.0] - 2026-12-23
+
+### Adicionado
+- 3 novas trilhas musicais procedurais de fundo (**Torre Arcana**, **Bosque dos Elfos** e **Duelo na Forja**) além da **Taverna Lo-Fi** original, selecionáveis na janela *Som e Música* com salvamento automático.
+
+## [1.4.0] - 2026-12-23
+
+### Adicionado
+- Chuva de confetes pixelados em estilo 16-bit sobre toda a tela ao vencer uma partida (com suporte a `prefers-reduced-motion`).
+
 ## [1.3.0] - 2026-12-23
 
 ### Adicionado
