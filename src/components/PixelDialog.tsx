@@ -1,4 +1,5 @@
 import { ReactNode, useEffect, useRef } from 'react';
+import { TooltipButton } from './TooltipButton';
 
 interface PixelDialogProps {
   open: boolean;
@@ -105,14 +106,16 @@ export function PixelDialog({
           {title}
         </h1>
         {showCloseButton && (
-          <button
+          <TooltipButton
             type="button"
             className="px-btn px-btn--icon px-btn--sm"
             onClick={() => ref.current?.close()}
             aria-label="Fechar"
+            tooltip="Fechar janela"
+            tooltipPlacement="bottom-end"
           >
             X
-          </button>
+          </TooltipButton>
         )}
       </div>
       <div className="pixel-dialog__body">{children}</div>

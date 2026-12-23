@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Card, GameConfig, PlayedCard } from './types';
 import {
+  BOT_NAMES,
   advanceToNextRound,
   calculateRoundScore,
   chooseTrump,
@@ -11,8 +12,10 @@ import {
   getLedSuit,
   getLegalCards,
   getMaxRounds,
+  normalizePlayerName,
   playCard,
   resolveTrick,
+  selectBotProfiles,
   startRound,
   submitBid,
 } from './wizardEngine';
@@ -258,5 +261,53 @@ describe('Full 15-round 4-player AI simulation', () => {
       const totalTricks = entry.tricksWon.reduce((a, b) => a + b, 0);
       expect(totalTricks).toBe(entry.round);
     }
+  });
+});
+
+describe('Bot name randomization & deduplication', () => {
+  it('includes the core names inside a varied pool', () => {
+    expect(BOT_NAMES.length).toBeGreaterThanOrEqual(12);
+    expect(BOT_NAMES).toContain('Kai');
+    expect(BOT_NAMES).toContain('André');
+    expect(BOT_NAMES).toContain('Deborah');
+    expect(BOT_NAMES).toContain('Maíra');
+  });
+
+  it('never duplicates the human name (ignoring case, spaces, and accents) and keeps bot names/avatars unique', () => {
+    const humanNames = ['Kai', 'kai', '  André  ', 'Andre', 'Maira', 'deborah'];
+
+    for (const humanName of humanNames) {
+      const normalizedHuman = normalizePlayerName(humanName);
+      for (let seed = 1; seed <= 10; seed += 1) {
+        const profiles = selectBotProfiles(5, humanName, seededRng(seed * 97));
+        expect(profiles).toHaveLength(5);
+
+        const normalizedBotNames = profiles.map((p) => normalizePlayerName(p.name));
+        expect(normalizedBotNames).not.toContain(normalizedHuman);
+        expect(new Set(normalizedBotNames).size).toBe(5);
+        expect(new Set(profiles.map((p) => p.avatarId)).size).toBe(5);
+      }
+    }
+  });
+
+  it('produces varied bot name combinations across different seeds in 4-player games', () => {
+    const seenLineups = new Set<string>();
+    for (let seed = 1; seed <= 12; seed += 1) {
+      const state = createInitialGame(
+        {
+          playerCount: 4,
+          difficulty: 'mago',
+          forbidEvenBids: false,
+          quickMode: true,
+          playerName: 'Kai',
+        },
+        seededRng(seed * 31337),
+      );
+      const bots = state.players.slice(1);
+      expect(bots).toHaveLength(3);
+      expect(bots.map((b) => normalizePlayerName(b.name))).not.toContain('kai');
+      seenLineups.add(bots.map((b) => b.name).join(','));
+    }
+    expect(seenLineups.size).toBeGreaterThan(1);
   });
 });

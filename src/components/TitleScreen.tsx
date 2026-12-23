@@ -2,8 +2,10 @@ import { Difficulty, GameConfig, TABLE_THEMES, TableTheme } from '../engine/type
 import { getMaxRounds } from '../engine/wizardEngine';
 import { AVATAR_SPRITES, PLAYER_AVATARS, UI_ICON_SPRITES } from '../art/pixelSprites';
 import { playClick } from '../audio/sfx';
+import { APP_VERSION, APP_VERSION_LABEL } from '../version';
 import { PixelCard } from './PixelCard';
 import { PixelSprite } from './PixelSprite';
+import { TooltipButton } from './TooltipButton';
 
 interface TitleScreenProps {
   config: GameConfig;
@@ -49,7 +51,7 @@ export function TitleScreen({
 
   return (
     <main className="title-screen">
-      <button
+      <TooltipButton
         type="button"
         className="px-btn px-btn--sm title-stats-btn"
         onClick={() => {
@@ -57,14 +59,16 @@ export function TitleScreen({
           onOpenStats();
         }}
         aria-label={`Recordes e conquistas: ${unlockedCount} de ${totalAchievements} desbloqueadas`}
+        tooltip="Ver recordes, histórico de partidas e conquistas"
+        tooltipPlacement="bottom-start"
       >
         <span style={{ width: 16, height: 16, display: 'inline-block', flexShrink: 0 }}>
           <PixelSprite sprite={UI_ICON_SPRITES.trophy} />
         </span>
         <span>{unlockedCount}/{totalAchievements}</span>
-      </button>
+      </TooltipButton>
 
-      <button
+      <TooltipButton
         type="button"
         className={`px-btn px-btn--sm title-audio-btn ${musicEnabled ? 'is-on' : 'is-off'}`}
         onClick={() => {
@@ -72,12 +76,14 @@ export function TitleScreen({
           onOpenAudio();
         }}
         aria-label="Configurar música Lo-Fi e volume"
+        tooltip="Configurar música Lo-Fi, volume e efeitos sonoros"
+        tooltipPlacement="bottom-end"
       >
         <span style={{ width: 16, height: 16, display: 'inline-block', flexShrink: 0 }}>
           <PixelSprite sprite={UI_ICON_SPRITES.music} />
         </span>
         <span>{musicEnabled ? 'Lo-Fi ON' : 'Lo-Fi OFF'}</span>
-      </button>
+      </TooltipButton>
 
       <header className="title-hero">
         <h1 className="title-wordmark">WIZARD</h1>
@@ -280,9 +286,14 @@ export function TitleScreen({
         </div>
       </section>
 
-      <p className="title-credit">
-        Baralho oficial de 60 cartas com todas as regras originais.
-      </p>
+      <footer className="title-footer">
+        <p className="title-credit">
+          Baralho oficial de 60 cartas com todas as regras originais.
+        </p>
+        <span className="title-version" title={`Versão ${APP_VERSION}`}>
+          {APP_VERSION_LABEL}
+        </span>
+      </footer>
     </main>
   );
 }

@@ -40,6 +40,7 @@ import { PixelCard } from './PixelCard';
 import { PixelDialog } from './PixelDialog';
 import { PixelSprite } from './PixelSprite';
 import { ScoreboardDialog } from './ScoreboardDialog';
+import { TooltipButton } from './TooltipButton';
 
 const DEAL_DELAYS = [0, 42, 76, 104, 126, 144, 158, 170] as const;
 
@@ -422,19 +423,21 @@ export function GameTable({
         {/* Top HUD Bar */}
         <header className="hud-bar">
           <div className="hud-group">
-            <button
+            <TooltipButton
               type="button"
               className="px-btn px-btn--icon"
               onClick={() => {
                 playClick();
                 setExitConfirmOpen(true);
               }}
-              aria-label="Voltar ao menu"
+              aria-label="Menu inicial"
+              tooltip="Voltar ao menu inicial"
+              tooltipPlacement="bottom-start"
             >
               <span style={{ width: 20, height: 20, display: 'block' }}>
                 <PixelSprite sprite={UI_ICON_SPRITES.home} />
               </span>
-            </button>
+            </TooltipButton>
 
             <div className="hud-round">
               <span className="hud-round__main">R{state.round}/{state.maxRounds}</span>
@@ -464,61 +467,73 @@ export function GameTable({
           </div>
 
           <div className="hud-group">
-            <button
+            <TooltipButton
               type="button"
               className="px-btn px-btn--icon px-btn--sm"
               onClick={() => {
                 playClick();
                 setSpeedFast((v) => !v);
               }}
-              aria-label={speedFast ? 'Velocidade rápida ativada, alternar para normal' : 'Velocidade normal, alternar para rápida'}
+              aria-label="Velocidade dos bots"
               aria-pressed={speedFast}
+              tooltip={
+                speedFast
+                  ? 'Velocidade rápida (2x) — clique para normal'
+                  : 'Velocidade normal (1x) — clique para acelerar (2x)'
+              }
+              tooltipPlacement="bottom-end"
               style={{ fontFamily: 'var(--font-display)', fontSize: '0.58rem', color: speedFast ? 'var(--gold-light)' : 'var(--text-primary)' }}
             >
               {speedFast ? '2x' : '1x'}
-            </button>
+            </TooltipButton>
 
-            <button
+            <TooltipButton
               type="button"
               className="px-btn px-btn--icon"
               onClick={() => {
                 playClick();
                 onOpenAudio();
               }}
-              aria-label="Abrir configurações de som e música Lo-Fi"
+              aria-label="Som e música"
+              tooltip="Configurar música Lo-Fi, volume e efeitos sonoros"
+              tooltipPlacement="bottom-end"
             >
               <span style={{ width: 20, height: 20, display: 'block' }}>
                 <PixelSprite sprite={soundActive ? UI_ICON_SPRITES.soundOn : UI_ICON_SPRITES.soundOff} />
               </span>
-            </button>
+            </TooltipButton>
 
-            <button
+            <TooltipButton
               type="button"
               className="px-btn px-btn--icon"
               onClick={() => {
                 playClick();
                 setScoreboardOpen(true);
               }}
-              aria-label="Abrir placar"
+              aria-label="Placar"
+              tooltip="Abrir placar de todas as rodadas"
+              tooltipPlacement="bottom-end"
             >
               <span style={{ width: 20, height: 20, display: 'block' }}>
                 <PixelSprite sprite={UI_ICON_SPRITES.score} />
               </span>
-            </button>
+            </TooltipButton>
 
-            <button
+            <TooltipButton
               type="button"
               className="px-btn px-btn--icon"
               onClick={() => {
                 playClick();
                 onOpenLearn();
               }}
-              aria-label="Abrir regras do jogo"
+              aria-label="Regras"
+              tooltip="Abrir guia de regras e modo de treino"
+              tooltipPlacement="bottom-end"
             >
               <span style={{ width: 20, height: 20, display: 'block' }}>
                 <PixelSprite sprite={UI_ICON_SPRITES.book} />
               </span>
-            </button>
+            </TooltipButton>
           </div>
         </header>
 
@@ -601,16 +616,18 @@ export function GameTable({
               </span>
             )}
             {state.lastTrick.length > 0 && state.phase === 'PLAYING' && (
-              <button
+              <TooltipButton
                 type="button"
                 className="px-btn px-btn--sm"
                 onClick={() => {
                   playClick();
                   setLastTrickOpen(true);
                 }}
+                tooltip="Ver as cartas jogadas na vaza anterior"
+                tooltipPlacement="bottom"
               >
                 Última vaza
-              </button>
+              </TooltipButton>
             )}
           </div>
 
@@ -710,18 +727,20 @@ export function GameTable({
             </div>
             <div className="human-bar__right">
               {isHumanTurn && (
-                <button
+                <TooltipButton
                   type="button"
                   className={`px-btn px-btn--sm oracle-btn ${oracleAdvice ? 'is-active' : ''}`}
                   onClick={handleToggleOracle}
                   aria-pressed={Boolean(oracleAdvice)}
-                  aria-label="Pedir dica de estratégia ao Oráculo"
+                  aria-label="Oráculo"
+                  tooltip="Pedir dica de estratégia nível Arquimago"
+                  tooltipPlacement="top-end"
                 >
                   <span style={{ width: 16, height: 16, display: 'inline-block', flexShrink: 0 }}>
                     <PixelSprite sprite={UI_ICON_SPRITES.oracle} />
                   </span>
                   <span>Oráculo</span>
-                </button>
+                </TooltipButton>
               )}
               <span className={`seat-bid ${getBidStatusClass(human.tricksWon, human.bid)}`} style={{ padding: '0.15rem 0.5rem', fontSize: 'var(--text-sm)' }}>
                 {human.bid === null ? 'Aposta: ?' : `Vazas: ${human.tricksWon}/${human.bid}`}
@@ -738,14 +757,16 @@ export function GameTable({
                 <strong>{oracleAdvice.headline}</strong>
                 <span>{oracleAdvice.reason}</span>
               </div>
-              <button
+              <TooltipButton
                 type="button"
                 className="px-btn px-btn--sm"
                 onClick={() => setOracleAdvice(null)}
-                aria-label="Fechar dica do Oráculo"
+                aria-label="Fechar dica"
+                tooltip="Fechar dica do Oráculo"
+                tooltipPlacement="top-end"
               >
                 X
-              </button>
+              </TooltipButton>
             </div>
           )}
 

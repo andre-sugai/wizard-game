@@ -295,6 +295,108 @@ dialog.pixel-dialog::backdrop {
 }
 
 /* ============================================================
+   16-bit Pixel Tooltips (popover="hint" + interestfor + anchor)
+   ============================================================ */
+[interestfor] {
+  --interest-delay-start: 0.25s;
+  interest-delay-start: var(--interest-delay-start);
+  --interest-delay-end: 0.12s;
+  interest-delay-end: var(--interest-delay-end);
+}
+
+:is(.hud-bar, .human-bar, .title-screen, .pixel-dialog__header):has(
+    [interestfor]:is(:interest-source, .interest-source)
+  )
+  [interestfor] {
+  --interest-delay-start: 0s;
+}
+
+@supports not selector(:popover-open) {
+  [popover]:not(.\:popover-open) {
+    display: none;
+  }
+}
+
+.px-tooltip {
+  inset: auto;
+  margin: 0;
+  width: max-content;
+  max-width: min(240px, calc(100vw - 16px));
+  padding: 0.35rem 0.6rem;
+  background-color: #101628;
+  color: var(--text-primary);
+  border: 2px solid var(--gold);
+  box-shadow: var(--pixel-shadow-md);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  line-height: 1.2;
+  text-align: center;
+  pointer-events: auto;
+  opacity: 0;
+  scale: 0.96;
+  transition:
+    opacity 150ms var(--ease-out),
+    scale 150ms var(--ease-out);
+  position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+}
+
+.px-tooltip--bottom {
+  top: anchor(bottom);
+  left: anchor(center);
+  margin-top: 8px;
+  translate: -50% 0;
+  transform-origin: top center;
+}
+
+.px-tooltip--bottom-start {
+  top: anchor(bottom);
+  left: anchor(left);
+  margin-top: 8px;
+  transform-origin: top left;
+}
+
+.px-tooltip--bottom-end {
+  top: anchor(bottom);
+  right: anchor(right);
+  margin-top: 8px;
+  transform-origin: top right;
+}
+
+.px-tooltip--top {
+  bottom: anchor(top);
+  left: anchor(center);
+  margin-bottom: 8px;
+  translate: -50% 0;
+  transform-origin: bottom center;
+}
+
+.px-tooltip--top-end {
+  bottom: anchor(top);
+  right: anchor(right);
+  margin-bottom: 8px;
+  transform-origin: bottom right;
+}
+
+.px-tooltip:is(:popover-open, .\:popover-open) {
+  display: block;
+  opacity: 1;
+  scale: 1;
+}
+
+@starting-style {
+  .px-tooltip:is(:popover-open, .\:popover-open) {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .px-btn[interestfor]:hover {
+    border-color: var(--gold-light);
+  }
+}
+
+/* ============================================================
    Reduced Motion
    ============================================================ */
 @keyframes px-fade-in {
@@ -307,6 +409,11 @@ dialog.pixel-dialog::backdrop {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .px-tooltip {
+    scale: 1;
+    transition: opacity 150ms ease;
+  }
+
   .hand-card-wrap,
   .trick-slot,
   .status-banner,

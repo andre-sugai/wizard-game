@@ -10,13 +10,72 @@ import {
   Suit,
 } from './types';
 
-export const BOT_ROSTER = [
-  { name: 'Kai', avatarId: 'bot-lyra' },
-  { name: 'Débora', avatarId: 'bot-morgana' },
-  { name: 'Maíra', avatarId: 'bot-bram' },
-  { name: 'Aldric', avatarId: 'bot-aldric' },
-  { name: 'Thorin', avatarId: 'bot-thorin' },
+export const BOT_AVATAR_IDS = [
+  'bot-lyra',
+  'bot-morgana',
+  'bot-bram',
+  'bot-aldric',
+  'bot-thorin',
 ] as const;
+
+export const BOT_NAMES = [
+  'Kai',
+  'André',
+  'Deborah',
+  'Maíra',
+  'Aldric',
+  'Thorin',
+  'Lyra',
+  'Morgana',
+  'Bram',
+  'Sofia',
+  'Lucas',
+  'Helena',
+  'Rafael',
+  'Clara',
+] as const;
+
+export const BOT_ROSTER = BOT_NAMES.map((name, index) => ({
+  name,
+  avatarId: BOT_AVATAR_IDS[index % BOT_AVATAR_IDS.length],
+}));
+
+export function normalizePlayerName(name: string): string {
+  return name
+    .trim()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+function shuffleItems<T>(items: readonly T[], rng: () => number = Math.random): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+export function selectBotProfiles(
+  botCount: number,
+  humanName: string,
+  rng: () => number = Math.random,
+): { name: string; avatarId: string }[] {
+  const normalizedHuman = normalizePlayerName(humanName);
+  const availableNames = BOT_NAMES.filter((name) => normalizePlayerName(name) !== normalizedHuman);
+  const shuffledNames = shuffleItems(availableNames, rng);
+  const shuffledAvatars = shuffleItems(BOT_AVATAR_IDS, rng);
+
+  const profiles: { name: string; avatarId: string }[] = [];
+  for (let i = 0; i < botCount; i += 1) {
+    profiles.push({
+      name: shuffledNames[i],
+      avatarId: shuffledAvatars[i % shuffledAvatars.length],
+    });
+  }
+  return profiles;
+}
 
 export function createDeck(): Card[] {
   const deck: Card[] = [];
@@ -223,8 +282,9 @@ export function createInitialGame(config: GameConfig, rng: () => number = Math.r
     },
   ];
 
+  const botProfiles = selectBotProfiles(config.playerCount - 1, humanName, rng);
   for (let i = 1; i < config.playerCount; i += 1) {
-    const profile = BOT_ROSTER[(i - 1) % BOT_ROSTER.length];
+    const profile = botProfiles[i - 1];
     players.push({
       id: i,
       name: profile.name,

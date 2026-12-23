@@ -1,0 +1,41 @@
+# Changelog
+
+Todas as mudanças notáveis neste projeto serão documentadas neste arquivo.
+
+O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
+e este projeto adere ao [Semantic Versioning 2.0.0](https://semver.org/lang/pt-BR/).
+
+## [Não lançado]
+
+## [1.2.0] - 2026-12-23
+
+### Adicionado
+- Sorteio aleatório dos nomes e avatares dos bots a cada partida, com lista ampliada de nomes variados (incluindo Kai, André, Deborah e Maíra).
+- Proteção automática contra nomes duplicados: se o jogador escolher o nome de um bot (ignorando maiúsculas e acentos), o computador nunca repete esse nome.
+
+## [1.1.0] - 2026-12-23
+
+### Adicionado
+- Tooltips acessíveis em estilo 16-bit ao passar o mouse ou focar os botões do HUD (menu, velocidade 1x/2x, som, placar, regras, última vaza, Oráculo), tela inicial e diálogos.
+
+## [1.0.2] - 2026-12-23
+
+### Alterado
+- Ampliado o tamanho dos boxes dos jogadores adversários na mesa (aprox. 3x maiores em área), com avatares, nomes, pontuação e indicador de aposta maiores e responsivos.
+
+## [1.0.1] - 2026-12-23
+
+### Corrigido
+- Corrigido o nome da bot de `Débora` para `Deborah`.
+
+## [1.0.0] - 2026-12-23
+
+### Adicionado
+- Engine completa do jogo Wizard com baralho oficial de 60 cartas (4 naipes temáticos de 1 a 13, 4 Magos e 4 Bobos), suporte de 3 a 6 jogadores, modo rápido (até 5 rodadas) e regra de torneio.
+- Inteligência artificial com 3 níveis de dificuldade (`Aprendiz`, `Mago` e `Arquimago`), Oráculo de estratégia e balões de reação RPG para os bots.
+- Arte pixelada 16-bit gerada em SVG a partir de grades de caracteres, 4 temas de mesa (`Taverna`, `Arcana`, `Forja` e `Bosque`), escolha de nome e avatar.
+- Áudio procedural via Web Audio API com trilha Lo-Fi sintetizada e efeitos sonoros retrô.
+- Sistema de estatísticas persistidas em `localStorage`, histórico das últimas 12 partidas e 8 conquistas desbloqueáveis.
+- Modo de aprendizado interativo com guia de regras e cenários práticos em formato de quiz.
+- Suporte PWA com `manifest.webmanifest` e Service Worker para cache offline.
+- Versionamento SemVer 2.0.0 centralizado em `package.json`, exibido na tela inicial, sincronizado com o cache do Service Worker e automatizado via scripts `version:patch`, `version:minor` e `version:major`.
