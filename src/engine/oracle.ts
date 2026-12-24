@@ -1,4 +1,5 @@
 import { GameState, SUIT_INFO, Suit, getCardDisplayName } from './types';
+import { canPlayerBidNow } from './playerView';
 import { chooseAIBid, chooseAICard, chooseAITrump } from './wizardAI';
 import { evaluateTrickWinner, getForbiddenBid, getLedSuit } from './wizardEngine';
 
@@ -19,7 +20,11 @@ export function getOracleAdvice(
   state: GameState,
   playerIndex: number = 0,
 ): OracleAdvice | null {
-  if (state.currentPlayerIndex !== playerIndex) return null;
+  const isAllowedTurn =
+    state.phase === 'BIDDING'
+      ? canPlayerBidNow(state, playerIndex)
+      : state.currentPlayerIndex === playerIndex;
+  if (!isAllowedTurn) return null;
   const human = state.players[playerIndex];
   if (!human || !human.isHuman) return null;
 

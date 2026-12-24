@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Difficulty, GameConfig, GameState, TableTheme } from './engine/types';
+import { Difficulty, GameConfig, GameState, TABLE_THEMES, TableTheme } from './engine/types';
 import { createInitialGame } from './engine/wizardEngine';
 import {
   SavedGameSnapshot,
@@ -86,7 +86,7 @@ function saveString(key: string, value: string): void {
   }
 }
 
-const VALID_THEMES: TableTheme[] = ['tavern', 'arcane', 'forge', 'forest'];
+const VALID_THEMES: TableTheme[] = TABLE_THEMES.map((t) => t.id);
 
 function loadTableTheme(): TableTheme {
   const raw = loadString(TABLE_THEME_KEY, 'tavern') as TableTheme;

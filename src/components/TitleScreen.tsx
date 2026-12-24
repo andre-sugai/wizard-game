@@ -132,7 +132,7 @@ export function TitleScreen({
 
         <fieldset className="config-group">
           <legend className="config-label">Tema da mesa</legend>
-          <div className="segmented-row">
+          <div className="segmented-row segmented-row--themes">
             {TABLE_THEMES.map((t) => (
               <label
                 key={t.id}

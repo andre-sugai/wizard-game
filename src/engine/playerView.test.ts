@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialGame, startRound } from './wizardEngine';
 import {
+  canPlayerBidNow,
   getOrderedOpponents,
   getPlayerView,
   getSeatTrickOriginClass,
+  isTournamentDealerStage,
 } from './playerView';
 
 describe('playerView (multiplayer hand privacy & seat rotation)', () => {
@@ -51,5 +53,75 @@ describe('playerView (multiplayer hand privacy & seat rotation)', () => {
     expect(getSeatTrickOriginClass(3, 2, 4)).toBe('trick-slot--from-top-left');
     expect(getSeatTrickOriginClass(0, 2, 4)).toBe('trick-slot--from-top');
     expect(getSeatTrickOriginClass(1, 2, 4)).toBe('trick-slot--from-top-right');
+  });
+
+  it('masks opponent bids during simultaneous bidding in Modo Livre while preserving own bid', () => {
+    let state = createInitialGame({
+      playerCount: 4,
+      difficulty: 'mago',
+      forbidEvenBids: false,
+      quickMode: true,
+      playerName: 'André',
+    });
+    state = {
+      ...startRound(state, 3, 0),
+      phase: 'BIDDING',
+      simultaneousBidding: true,
+      players: state.players.map((p, idx) => ({
+        ...p,
+        bid: idx === 0 ? 1 : idx === 2 ? 2 : null,
+      })),
+    };
+
+    const view = getPlayerView(state, 0);
+    expect(view.players[0].bid).toBe(1);
+    expect(view.players[0].bidSubmitted).toBe(true);
+    expect(view.players[1].bid).toBeNull();
+    expect(view.players[1].bidSubmitted).toBe(false);
+    expect(view.players[2].bid).toBeNull();
+    expect(view.players[2].bidSubmitted).toBe(true);
+
+    expect(canPlayerBidNow(state, 0)).toBe(false);
+    expect(canPlayerBidNow(state, 1)).toBe(true);
+    expect(canPlayerBidNow(state, 2)).toBe(false);
+    expect(canPlayerBidNow(state, 3)).toBe(true);
+  });
+
+  it('enforces two-stage Tournament Mode and reveals bids only when dealer stage begins', () => {
+    let state = createInitialGame({
+      playerCount: 4,
+      difficulty: 'mago',
+      forbidEvenBids: true,
+      quickMode: true,
+      playerName: 'André',
+    });
+    state = {
+      ...startRound(state, 3, 0),
+      phase: 'BIDDING',
+      dealerIndex: 0,
+      simultaneousBidding: true,
+      players: state.players.map((p, idx) => ({
+        ...p,
+        bid: idx === 1 ? 1 : idx === 2 ? 0 : null,
+      })),
+    };
+
+    // Stage 1: player 3 has not bid yet, so dealer (0) must wait and bids remain hidden
+    expect(isTournamentDealerStage(state)).toBe(false);
+    expect(canPlayerBidNow(state, 0)).toBe(false);
+    expect(canPlayerBidNow(state, 3)).toBe(true);
+    expect(getPlayerView(state, 0).players[1].bid).toBeNull();
+    expect(getPlayerView(state, 0).players[1].bidSubmitted).toBe(true);
+
+    // Stage 2: all non-dealers ready -> dealer bids last seeing all bids
+    state = {
+      ...state,
+      players: state.players.map((p, idx) => (idx === 3 ? { ...p, bid: 1 } : p)),
+    };
+    expect(isTournamentDealerStage(state)).toBe(true);
+    expect(canPlayerBidNow(state, 0)).toBe(true);
+    expect(getPlayerView(state, 0).players[1].bid).toBe(1);
+    expect(getPlayerView(state, 0).players[2].bid).toBe(0);
+    expect(getPlayerView(state, 0).players[3].bid).toBe(1);
   });
 });

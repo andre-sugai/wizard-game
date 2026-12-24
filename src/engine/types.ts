@@ -105,13 +105,15 @@ export const BOT_PERSONALITY_INFO: Record<BotPersonality, BotPersonalityMeta> = 
   },
 };
 
-export type TableTheme = 'tavern' | 'arcane' | 'forge' | 'forest';
+export type TableTheme = 'tavern' | 'arcane' | 'forge' | 'forest' | 'christmas' | 'newyear2027';
 
 export const TABLE_THEMES: readonly { id: TableTheme; label: string; swatchHex: string }[] = [
   { id: 'tavern', label: 'Taverna', swatchHex: '#1a4437' },
   { id: 'arcane', label: 'Arcana', swatchHex: '#2f215c' },
   { id: 'forge', label: 'Forja', swatchHex: '#4a3228' },
   { id: 'forest', label: 'Bosque', swatchHex: '#1f4d36' },
+  { id: 'christmas', label: 'Natal', swatchHex: '#b81d24' },
+  { id: 'newyear2027', label: 'Ano Novo 2027', swatchHex: '#d4a72c' },
 ] as const;
 
 export interface GameConfig {
@@ -146,6 +148,7 @@ export interface PlayerState {
   hand: Card[];
   handCount?: number;
   bid: number | null;
+  bidSubmitted?: boolean;
   tricksWon: number;
   score: number;
 }
@@ -174,6 +177,7 @@ export interface GameState {
   phase: GamePhase;
   history: RoundHistoryEntry[];
   statusMessage: string;
+  simultaneousBidding?: boolean;
 }
 
 export const COURT_TITLES: Record<number, string> = {

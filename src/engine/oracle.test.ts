@@ -141,4 +141,30 @@ describe('Oracle strategy hint engine', () => {
     const advice = getOracleAdvice(state, 2);
     expect(advice?.recommendedSuit).toBe('yellow');
   });
+
+  it('gives bid advice during simultaneous bidding even when currentPlayerIndex is another seat', () => {
+    const config: GameConfig = {
+      playerCount: 4,
+      difficulty: 'mago',
+      forbidEvenBids: false,
+      quickMode: true,
+      playerName: 'Merlin',
+    };
+    let state = startRound(createInitialGame(config, seededRng(11)), 3, 0, seededRng(11));
+    if (state.phase === 'CHOOSE_TRUMP') state = chooseTrump(state, 'blue');
+    state = {
+      ...state,
+      simultaneousBidding: true,
+      currentPlayerIndex: 1,
+      players: state.players.map((p, idx) =>
+        idx === 2
+          ? { ...p, isHuman: true, bid: null, hand: [{ id: 'w0', kind: 'wizard', variant: 0 }, suitCard('blue', 12), suitCard('red', 2)] }
+          : { ...p, bid: null },
+      ),
+    };
+    const advice = getOracleAdvice(state, 2);
+    expect(advice?.recommendedBid).toBeDefined();
+    expect(advice!.recommendedBid).toBeGreaterThanOrEqual(0);
+    expect(advice!.recommendedBid).toBeLessThanOrEqual(3);
+  });
 });

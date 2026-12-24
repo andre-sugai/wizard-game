@@ -545,6 +545,11 @@
   gap: 2px;
 }
 
+.segmented-row--themes {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-flow: row;
+}
+
 .segmented-option {
   position: relative;
   display: flex;
@@ -580,9 +585,10 @@
 }
 
 .segmented-option--theme {
-  gap: 0.28rem;
-  font-size: 0.92rem;
-  padding: 0.32rem 0.25rem;
+  gap: 0.25rem;
+  font-size: 0.84rem;
+  padding: 0.3rem 0.25rem;
+  line-height: 1.05;
 }
 
 .theme-dot {
@@ -787,6 +793,167 @@
   background-color: #112419;
   background-image:
     radial-gradient(circle at 50% 44%, #275e3c 0%, #1a422b 48%, #112419 100%);
+}
+
+.game-shell[data-theme='christmas'] {
+  --theme-hud: #4a1016;
+  --theme-accent: #ffd56b;
+  background-color: #091f14;
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(201, 42, 53, 0.28) 0%, transparent 36%),
+    radial-gradient(circle at 88% 82%, rgba(255, 213, 107, 0.16) 0%, transparent 34%),
+    radial-gradient(circle at 50% 44%, #1e5c3a 0%, #123c26 48%, #091f14 100%);
+}
+
+.game-shell[data-theme='christmas'] .trick-zone {
+  border-color: rgba(255, 213, 107, 0.38);
+  background-color: rgba(58, 14, 20, 0.3);
+}
+
+.game-shell[data-theme='newyear2027'] {
+  --theme-hud: #101530;
+  --theme-accent: #ffe27a;
+  background-color: #080c1f;
+  background-image:
+    radial-gradient(circle at 18% 22%, rgba(255, 226, 122, 0.18) 0%, transparent 34%),
+    radial-gradient(circle at 84% 76%, rgba(120, 210, 255, 0.16) 0%, transparent 36%),
+    radial-gradient(circle at 50% 44%, #1b2452 0%, #101738 48%, #080c1f 100%);
+}
+
+.game-shell[data-theme='newyear2027'] .trick-zone {
+  border-color: rgba(255, 226, 122, 0.42);
+  background-color: rgba(14, 19, 44, 0.44);
+}
+
+/* Festive ambient tabletop decor (strictly pointer-events: none, GPU-composited) */
+.table-arena > :not(.theme-decor):not(.emote-dock) {
+  position: relative;
+  z-index: 1;
+}
+
+.theme-decor {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.christmas-lights {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  border-top: 2px solid #0d1f14;
+  padding: 0 0.5rem;
+}
+
+.christmas-bulb {
+  width: 6px;
+  height: 6px;
+  border: 1px solid #0a0d17;
+  animation: px-bulb-twinkle 2.4s ease-in-out infinite alternate;
+}
+
+.christmas-bulb--0 {
+  background-color: #ff4d5a;
+}
+
+.christmas-bulb--1 {
+  background-color: #ffe270;
+}
+
+.christmas-bulb--2 {
+  background-color: #5ae086;
+}
+
+.christmas-bulb--3 {
+  background-color: #78d2ff;
+}
+
+.christmas-flake {
+  position: absolute;
+  top: -10px;
+  background-color: #eef8ff;
+  opacity: 0.28;
+  will-change: transform, opacity;
+  animation: px-snow-fall linear infinite;
+}
+
+.ny2027-crest {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-family: var(--font-display);
+  font-size: clamp(1.1rem, 4vw, 1.85rem);
+  letter-spacing: 0.14em;
+  color: rgba(255, 226, 122, 0.14);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.ny2027-star {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  box-shadow:
+    0 -5px 0 0 currentColor,
+    0 5px 0 0 currentColor,
+    -5px 0 0 0 currentColor,
+    5px 0 0 0 currentColor;
+  opacity: 0.5;
+  will-change: transform, opacity;
+  animation: px-star-glint 3.2s ease-in-out infinite alternate;
+}
+
+@keyframes px-bulb-twinkle {
+  0% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes px-snow-fall {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.34;
+  }
+  85% {
+    opacity: 0.28;
+  }
+  100% {
+    transform: translate3d(14px, 340px, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes px-star-glint {
+  0% {
+    transform: scale(0.65);
+    opacity: 0.22;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0.62;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .christmas-bulb,
+  .christmas-flake,
+  .ny2027-star {
+    animation: none;
+  }
 }
 
 .game-frame {
@@ -1074,6 +1241,12 @@
 .seat-bid.is-chasing {
   background-color: #5c3f08;
   color: var(--gold-light);
+}
+
+.seat-bid.is-ready {
+  background-color: #164b5c;
+  color: #aef4ff;
+  border-color: #4dc9e6;
 }
 
 /* Center Arena */

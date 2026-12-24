@@ -61,6 +61,7 @@ interface PlayerState {
   hand: Card[];
   handCount?: number;
   bid: number | null;
+  bidSubmitted?: boolean;
   tricksWon: number;
   score: number;
 }
@@ -81,6 +82,7 @@ interface GameState {
   phase: GamePhase;
   history: RoundHistoryEntry[];
   statusMessage: string;
+  simultaneousBidding?: boolean;
 }
 
 interface RoomRow {
@@ -324,6 +326,89 @@ function sortHand(hand: Card[], trumpSuit: Suit | null): Card[] {
   });
 }
 
+function isTournamentDealerStage(state: GameState): boolean {
+  return (
+    Boolean(state.simultaneousBidding) &&
+    state.phase === 'BIDDING' &&
+    state.config.forbidEvenBids &&
+    state.players.every((p, idx) => idx === state.dealerIndex || p.bid !== null)
+  );
+}
+
+function canPlayerBidNow(state: GameState, playerIndex: number): boolean {
+  if (state.phase !== 'BIDDING') return false;
+  const player = state.players[playerIndex];
+  if (!player || player.bid !== null) return false;
+  if (!state.simultaneousBidding) {
+    return state.currentPlayerIndex === playerIndex;
+  }
+  if (!state.config.forbidEvenBids) {
+    return true;
+  }
+  if (playerIndex === state.dealerIndex) {
+    return isTournamentDealerStage(state);
+  }
+  return true;
+}
+
+function finalizeSimultaneousBiddingState(state: GameState): GameState {
+  if (state.phase !== 'BIDDING') return state;
+
+  if (state.players.every((p) => p.bid !== null)) {
+    const starter = (state.dealerIndex + 1) % state.players.length;
+    return {
+      ...state,
+      phase: 'PLAYING',
+      currentPlayerIndex: starter,
+      statusMessage: `Apostas reveladas! ${state.players[starter].name} abre a vaza 1!`,
+    };
+  }
+
+  if (isTournamentDealerStage(state)) {
+    const dealer = state.players[state.dealerIndex];
+    return {
+      ...state,
+      currentPlayerIndex: state.dealerIndex,
+      statusMessage: `Todos apostaram! Carteador (${dealer.name}) fecha as apostas.`,
+    };
+  }
+
+  const nextWaiting = state.players.findIndex(
+    (p, idx) =>
+      p.bid === null && (!state.config.forbidEvenBids || idx !== state.dealerIndex),
+  );
+  const readyCount = state.players.filter((p) => p.bid !== null).length;
+  return {
+    ...state,
+    currentPlayerIndex: nextWaiting >= 0 ? nextWaiting : state.dealerIndex,
+    statusMessage: `Apostas simultâneas: ${readyCount}/${state.players.length} prontos.`,
+  };
+}
+
+function autoBidPendingBots(state: GameState): GameState {
+  if (!state.simultaneousBidding || state.phase !== 'BIDDING') return state;
+
+  let current = state;
+  for (let iter = 0; iter < current.players.length; iter += 1) {
+    if (current.phase !== 'BIDDING') break;
+    const botIdx = current.players.findIndex(
+      (p, idx) => !p.isHuman && canPlayerBidNow(current, idx),
+    );
+    if (botIdx === -1) break;
+
+    const bid = chooseAIBid(current, botIdx);
+    const nextPlayers = current.players.map((p, idx) =>
+      idx === botIdx ? { ...p, bid } : p,
+    );
+    current = finalizeSimultaneousBiddingState({
+      ...current,
+      players: nextPlayers,
+    });
+  }
+
+  return current;
+}
+
 function startRound(state: GameState, round: number, dealerIndex: number): GameState {
   const playerCount = state.players.length;
   const deck = shuffle(createDeck());
@@ -354,7 +439,7 @@ function startRound(state: GameState, round: number, dealerIndex: number): GameS
     statusMessage = `Rodada ${round}: saiu um Mago! ${nextPlayers[dealerIndex].name} escolhe o trunfo.`;
   }
 
-  return {
+  const started: GameState = {
     ...state,
     players: nextPlayers.map((p) => ({ ...p, hand: sortHand(p.hand, trumpSuit) })),
     round,
@@ -369,13 +454,18 @@ function startRound(state: GameState, round: number, dealerIndex: number): GameS
     phase,
     statusMessage,
   };
+
+  if (started.simultaneousBidding && started.phase === 'BIDDING') {
+    return autoBidPendingBots(finalizeSimultaneousBiddingState(started));
+  }
+  return started;
 }
 
 function chooseTrump(state: GameState, suit: Suit): GameState {
   if (state.phase !== 'CHOOSE_TRUMP') return state;
   const dealer = state.players[state.dealerIndex];
   const nextBidder = (state.dealerIndex + 1) % state.players.length;
-  return {
+  const next: GameState = {
     ...state,
     players: state.players.map((p) => ({ ...p, hand: sortHand(p.hand, suit) })),
     trumpSuit: suit,
@@ -383,11 +473,33 @@ function chooseTrump(state: GameState, suit: Suit): GameState {
     currentPlayerIndex: nextBidder,
     statusMessage: `${dealer.name} escolheu ${SUIT_INFO[suit].name} (${SUIT_INFO[suit].colorName}) como trunfo!`,
   };
+  if (next.simultaneousBidding) {
+    return autoBidPendingBots(finalizeSimultaneousBiddingState(next));
+  }
+  return next;
 }
 
 function submitBid(state: GameState, playerIndex: number, bid: number): GameState {
-  if (state.phase !== 'BIDDING' || playerIndex !== state.currentPlayerIndex) return state;
+  if (state.phase !== 'BIDDING') return state;
   if (!Number.isInteger(bid) || bid < 0 || bid > state.round) return state;
+
+  if (state.simultaneousBidding) {
+    if (!canPlayerBidNow(state, playerIndex)) return state;
+    const forbidden = getForbiddenBid(state, playerIndex);
+    if (forbidden !== null && bid === forbidden) return state;
+
+    const nextPlayers = state.players.map((p, idx) =>
+      idx === playerIndex ? { ...p, bid } : p,
+    );
+    return autoBidPendingBots(
+      finalizeSimultaneousBiddingState({
+        ...state,
+        players: nextPlayers,
+      }),
+    );
+  }
+
+  if (playerIndex !== state.currentPlayerIndex) return state;
   const forbidden = getForbiddenBid(state, playerIndex);
   if (forbidden !== null && bid === forbidden) return state;
 
@@ -692,12 +804,24 @@ function chooseAICard(state: GameState, playerIndex: number): Card {
 }
 
 function getPlayerView(state: GameState, localPlayerIndex: number): GameState {
+  const hideOpponentBids =
+    Boolean(state.simultaneousBidding) &&
+    state.phase === 'BIDDING' &&
+    !isTournamentDealerStage(state);
+
   return {
     ...state,
     players: state.players.map((player, idx) => {
       const handCount = player.hand.length;
-      if (idx === localPlayerIndex) return { ...player, handCount };
-      return { ...player, hand: [], handCount };
+      const bidSubmitted = player.bid !== null;
+      if (idx === localPlayerIndex) return { ...player, handCount, bidSubmitted };
+      return {
+        ...player,
+        hand: [],
+        handCount,
+        bid: hideOpponentBids ? null : player.bid,
+        bidSubmitted,
+      };
     }),
   };
 }
@@ -737,6 +861,7 @@ function createMultiplayerGame(config: GameConfig, seats: RoomPlayerRow[]): Game
     phase: 'BIDDING',
     history: [],
     statusMessage: '',
+    simultaneousBidding: true,
   };
 
   return startRound(baseState, 1, initialDealer);
@@ -986,7 +1111,10 @@ Deno.serve(async (req: Request) => {
               : p,
           )
         : null;
-      const nextState = room.state && nextPlayersState ? { ...room.state, players: nextPlayersState } : room.state;
+      let nextState = room.state && nextPlayersState ? { ...room.state, players: nextPlayersState } : room.state;
+      if (nextState && nextState.simultaneousBidding && nextState.phase === 'BIDDING') {
+        nextState = autoBidPendingBots(nextState);
+      }
 
       const remainingHumans = seats.filter((s) => s.id !== me.id && !s.is_bot);
       const nextHost =
@@ -1165,13 +1293,16 @@ Deno.serve(async (req: Request) => {
         .eq('room_id', room.id)
         .eq('seat_index', seatIndex);
 
-      const nextState: GameState = {
+      let nextState: GameState = {
         ...room.state,
         players: room.state.players.map((p, idx) =>
           idx === seatIndex ? { ...p, isHuman: false, personality: p.personality ?? 'cauteloso' } : p,
         ),
         statusMessage: `${targetPlayer.name} agora está sendo controlado por um bot.`,
       };
+      if (nextState.simultaneousBidding && nextState.phase === 'BIDDING') {
+        nextState = autoBidPendingBots(nextState);
+      }
       const nextVersion = room.version + 1;
 
       const { data: updated } = await supabase
@@ -1198,6 +1329,81 @@ Deno.serve(async (req: Request) => {
         return jsonResponse({ error: 'A partida não está em andamento.' }, 409);
       }
 
+      // Race-safe retry loop for concurrent simultaneous bids
+      if (
+        op === 'action' &&
+        String(body.actionType ?? '') === 'SUBMIT_BID' &&
+        room.state.simultaneousBidding
+      ) {
+        const { data: playersData } = await supabase
+          .from('room_players')
+          .select('*')
+          .eq('room_id', room.id)
+          .order('seat_index', { ascending: true });
+        const seats = (playersData ?? []) as RoomPlayerRow[];
+        const me = seats.find((s) => s.player_token === playerToken);
+        if (!me) {
+          return jsonResponse({ error: 'Você não faz parte desta sala.' }, 403);
+        }
+
+        const bid = Number(body.bid);
+        let currentRoom: RoomRow = room;
+        for (let attempt = 0; attempt < 5; attempt += 1) {
+          if (attempt > 0) {
+            const { data: refetched } = await supabase
+              .from('rooms')
+              .select('*')
+              .eq('id', room.id)
+              .single();
+            if (!refetched) break;
+            currentRoom = refetched as RoomRow;
+          }
+
+          if (
+            !currentRoom.state ||
+            currentRoom.status !== 'playing' ||
+            currentRoom.state.phase !== 'BIDDING'
+          ) {
+            return jsonResponse(await buildSnapshot(supabase, currentRoom, playerToken));
+          }
+          if (!canPlayerBidNow(currentRoom.state, me.seat_index)) {
+            return jsonResponse(await buildSnapshot(supabase, currentRoom, playerToken));
+          }
+
+          const nextState = submitBid(currentRoom.state, me.seat_index, bid);
+          if (nextState === currentRoom.state) {
+            return jsonResponse(await buildSnapshot(supabase, currentRoom, playerToken));
+          }
+
+          const nextVersion = currentRoom.version + 1;
+          const { data: updated } = await supabase
+            .from('rooms')
+            .update({
+              status: nextState.phase === 'GAME_OVER' ? 'finished' : 'playing',
+              state: nextState,
+              version: nextVersion,
+              trick_ended_at: null,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', room.id)
+            .eq('version', currentRoom.version)
+            .select('*')
+            .single();
+
+          if (updated) {
+            await broadcastRoomUpdate(supabase, room.code, nextVersion);
+            return jsonResponse(await buildSnapshot(supabase, updated as RoomRow, playerToken));
+          }
+        }
+
+        const { data: latest } = await supabase
+          .from('rooms')
+          .select('*')
+          .eq('id', room.id)
+          .single();
+        return jsonResponse(await buildSnapshot(supabase, (latest ?? room) as RoomRow, playerToken));
+      }
+
       const expectedVersion = Number(body.expectedVersion);
       if (Number.isInteger(expectedVersion) && expectedVersion !== room.version) {
         return jsonResponse(await buildSnapshot(supabase, room, playerToken));
@@ -1217,20 +1423,24 @@ Deno.serve(async (req: Request) => {
       let nextState = room.state;
 
       if (op === 'bot_step') {
-        const current = room.state.players[room.state.currentPlayerIndex];
-        if (!current || current.isHuman) {
-          return jsonResponse(await buildSnapshot(supabase, room, playerToken));
-        }
-
-        if (room.state.phase === 'CHOOSE_TRUMP') {
-          nextState = chooseTrump(room.state, chooseAITrump(current.hand));
-        } else if (room.state.phase === 'BIDDING') {
-          nextState = submitBid(room.state, room.state.currentPlayerIndex, chooseAIBid(room.state, room.state.currentPlayerIndex));
-        } else if (room.state.phase === 'PLAYING') {
-          const card = chooseAICard(room.state, room.state.currentPlayerIndex);
-          nextState = playCard(room.state, room.state.currentPlayerIndex, card.id);
+        if (room.state.simultaneousBidding && room.state.phase === 'BIDDING') {
+          nextState = autoBidPendingBots(room.state);
         } else {
-          return jsonResponse(await buildSnapshot(supabase, room, playerToken));
+          const current = room.state.players[room.state.currentPlayerIndex];
+          if (!current || current.isHuman) {
+            return jsonResponse(await buildSnapshot(supabase, room, playerToken));
+          }
+
+          if (room.state.phase === 'CHOOSE_TRUMP') {
+            nextState = chooseTrump(room.state, chooseAITrump(current.hand));
+          } else if (room.state.phase === 'BIDDING') {
+            nextState = submitBid(room.state, room.state.currentPlayerIndex, chooseAIBid(room.state, room.state.currentPlayerIndex));
+          } else if (room.state.phase === 'PLAYING') {
+            const card = chooseAICard(room.state, room.state.currentPlayerIndex);
+            nextState = playCard(room.state, room.state.currentPlayerIndex, card.id);
+          } else {
+            return jsonResponse(await buildSnapshot(supabase, room, playerToken));
+          }
         }
       } else {
         const actionType = String(body.actionType ?? '');

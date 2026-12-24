@@ -1,6 +1,6 @@
 import { TableTheme } from '../engine/types';
 
-export type MusicTrackId = 'tavern' | 'arcane' | 'forest' | 'forge';
+export type MusicTrackId = 'tavern' | 'arcane' | 'forest' | 'forge' | 'christmas' | 'newyear2027';
 export type MusicTrackSelection = 'auto' | MusicTrackId;
 
 export interface MusicTrackMeta {
@@ -312,10 +312,155 @@ const TRACK_DEFINITIONS: Record<MusicTrackId, TrackDefinition> = {
       122: 440.0, // A4
     },
   },
+  christmas: {
+    id: 'christmas',
+    title: 'Noite de Natal',
+    subtitle: 'Sinos de celesta e harpa natalina',
+    bpm: 76,
+    swingOffset: 0.01,
+    vinyl: false,
+    masterFilterHz: 3300,
+    echoTime: 0.32,
+    echoLevel: 0.36,
+    chords: [
+      // Fmaj9: F3, A3, C4, E4, G4
+      [174.61, 220.0, 261.63, 329.63, 392.0],
+      // Dm9: D3, F3, A3, C4, E4
+      [146.83, 174.61, 220.0, 261.63, 329.63],
+      // Bbmaj7: Bb2, D3, F3, A3, C4
+      [116.54, 146.83, 174.61, 220.0, 261.63],
+      // C9sus4: C3, F3, G3, Bb3, D4
+      [130.81, 174.61, 196.0, 233.08, 293.66],
+    ],
+    bassRoots: [
+      87.31, // F2
+      73.42, // D2
+      58.27, // Bb1
+      65.41, // C2
+    ],
+    bassSteps: [0, 8],
+    bassWave: 'sine',
+    kickSteps: [0, 8],
+    snareSteps: [12],
+    hatSteps: [0, 2, 4, 6, 8, 10, 12, 14],
+    harpArpeggio: true,
+    melodyVoice: 'celesta',
+    melodyNotes: {
+      // Bar 0 (Fmaj9)
+      0: 698.46,  // F5
+      4: 659.25,  // E5
+      8: 698.46,  // F5
+      12: 523.25, // C5
+      // Bar 1 (Dm9)
+      16: 587.33, // D5
+      22: 659.25, // E5
+      28: 698.46, // F5
+      // Bar 2 (Bbmaj7)
+      32: 783.99, // G5
+      36: 880.0,  // A5
+      42: 698.46, // F5
+      // Bar 3 (C9sus4)
+      48: 659.25, // E5
+      54: 587.33, // D5
+      60: 523.25, // C5
+      // Bar 4 (Fmaj9)
+      64: 880.0,  // A5
+      68: 783.99, // G5
+      72: 698.46, // F5
+      76: 659.25, // E5
+      // Bar 5 (Dm9)
+      80: 698.46, // F5
+      86: 587.33, // D5
+      92: 523.25, // C5
+      // Bar 6 (Bbmaj7)
+      96: 587.33, // D5
+      100: 698.46,// F5
+      106: 783.99,// G5
+      // Bar 7 (C9sus4)
+      112: 659.25,// E5
+      118: 587.33,// D5
+      122: 698.46,// F5
+    },
+  },
+  newyear2027: {
+    id: 'newyear2027',
+    title: 'Virada 2027',
+    subtitle: 'Ritmo festivo dourado de Ano Novo',
+    bpm: 98,
+    swingOffset: 0.014,
+    vinyl: false,
+    masterFilterHz: 3400,
+    echoTime: 0.24,
+    echoLevel: 0.3,
+    chords: [
+      // Cmaj9: C3, E3, G3, B3, D4
+      [130.81, 164.81, 196.0, 246.94, 293.66],
+      // Gmaj7: G2, B2, D3, F#3, A3
+      [98.0, 123.47, 146.83, 185.0, 220.0],
+      // Am9: A2, C3, E3, G3, B3
+      [110.0, 130.81, 164.81, 196.0, 246.94],
+      // Fmaj9: F3, A3, C4, E4, G4
+      [174.61, 220.0, 261.63, 329.63, 392.0],
+    ],
+    bassRoots: [
+      65.41, // C2
+      98.0,  // G2
+      110.0, // A2
+      87.31, // F2
+    ],
+    bassSteps: [0, 6, 10, 14],
+    bassWave: 'triangle',
+    kickSteps: [0, 4, 8, 10],
+    snareSteps: [4, 12],
+    hatSteps: [0, 2, 4, 6, 8, 10, 12, 14],
+    harpArpeggio: false,
+    melodyVoice: 'bell',
+    melodyNotes: {
+      // Bar 0 (Cmaj9)
+      0: 523.25,  // C5
+      3: 659.25,  // E5
+      6: 783.99,  // G5
+      10: 659.25, // E5
+      14: 783.99, // G5
+      // Bar 1 (Gmaj7)
+      16: 880.0,  // A5
+      20: 783.99, // G5
+      24: 659.25, // E5
+      28: 587.33, // D5
+      // Bar 2 (Am9)
+      32: 659.25, // E5
+      36: 783.99, // G5
+      40: 880.0,  // A5
+      44: 783.99, // G5
+      // Bar 3 (Fmaj9)
+      48: 698.46, // F5
+      52: 659.25, // E5
+      56: 587.33, // D5
+      60: 523.25, // C5
+      // Bar 4 (Cmaj9)
+      64: 783.99, // G5
+      68: 880.0,  // A5
+      72: 1046.5, // C6
+      76: 783.99, // G5
+      // Bar 5 (Gmaj7)
+      80: 880.0,  // A5
+      86: 783.99, // G5
+      90: 659.25, // E5
+      // Bar 6 (Am9)
+      96: 783.99, // G5
+      100: 659.25,// E5
+      104: 587.33,// D5
+      108: 659.25,// E5
+      // Bar 7 (Fmaj9)
+      112: 698.46,// F5
+      116: 783.99,// G5
+      122: 1046.5,// C6
+    },
+  },
 };
 
 export const MUSIC_TRACKS: readonly MusicTrackMeta[] = (
-  ['tavern', 'arcane', 'forest', 'forge'] as const
+  ['tavern', 'arcane', 'forest', 'forge', 'christmas', 'newyear2027'] as const
 ).map((id) => {
   const { title, subtitle, bpm } = TRACK_DEFINITIONS[id];
   return { id, title, subtitle, bpm };
@@ -340,7 +485,14 @@ let nextNoteTime = 0;
 let currentStep = 0;
 
 export function isValidMusicTrack(value: string): value is MusicTrackId {
-  return value === 'tavern' || value === 'arcane' || value === 'forest' || value === 'forge';
+  return (
+    value === 'tavern' ||
+    value === 'arcane' ||
+    value === 'forest' ||
+    value === 'forge' ||
+    value === 'christmas' ||
+    value === 'newyear2027'
+  );
 }
 
 export function isValidMusicTrackSelection(value: string): value is MusicTrackSelection {

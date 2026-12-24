@@ -7,6 +7,20 @@ e este projeto adere ao [Semantic Versioning 2.0.0](https://semver.org/lang/pt-B
 
 ## [Não lançado]
 
+## [1.11.0] - 2026-12-24
+
+### Adicionado
+- **Mesa temática de Natal:** feltro pinheiro com brilho carmesim/dourado, pisca-pisca pixelado, neve suave caindo ao fundo (GPU-only e respeitando `prefers-reduced-motion`) e trilha procedural exclusiva **Noite de Natal** (celesta e harpa em 76 BPM).
+- **Mesa temática de Ano Novo 2027:** feltro azul meia-noite com brilho champanhe, marca-d'água `★ 2027 ★`, estrelas pixeladas cintilando ao redor da mesa e trilha procedural exclusiva **Virada 2027** (98 BPM).
+- **Seletor de temas 3×2:** grade responsiva para acomodar os 6 temas com folga no celular.
+
+## [1.10.0] - 2026-12-24
+
+### Adicionado
+- **Apostas simultâneas ocultas no multiplayer online:** o painel de aposta aparece ao mesmo tempo para todos os jogadores, mantendo cada escolha oculta (*Pronto*) até que todos confirmem — momento em que todas as apostas são reveladas juntas e a rodada começa.
+- **Modo Torneio em 2 etapas no online:** todos os não-carteadores apostam simultaneamente de forma oculta; assim que todos confirmam, as apostas são reveladas e apenas o **Carteador (D)** fecha a rodada vendo a soma e o número proibido.
+- **Retry seguro contra concorrência:** a Edge Function `wizard-room` agora faz até 5 tentativas com *optimistic locking* para `SUBMIT_BID` simultâneo e dispara apostas de bots automaticamente (inclusive ao assumir cadeira desconectada).
+
 ## [1.9.0] - 2026-12-24
 
 ### Adicionado

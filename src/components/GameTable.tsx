@@ -21,7 +21,12 @@ import {
   submitBid,
 } from '../engine/wizardEngine';
 import { chooseAIBid, chooseAICard, chooseAITrump } from '../engine/wizardAI';
-import { getOrderedOpponents, getSeatTrickOriginClass } from '../engine/playerView';
+import {
+  canPlayerBidNow,
+  getOrderedOpponents,
+  getSeatTrickOriginClass,
+  isTournamentDealerStage,
+} from '../engine/playerView';
 import { BotReaction, pickBotCardReaction, pickBotTrickReaction } from '../engine/botReactions';
 import { OracleAdvice, getOracleAdvice } from '../engine/oracle';
 import { AchievementDef } from '../engine/stats';
@@ -54,6 +59,32 @@ import { TooltipButton } from './TooltipButton';
 import { VictoryConfetti } from './VictoryConfetti';
 
 const DEAL_DELAYS = [0, 42, 76, 104, 126, 144, 158, 170] as const;
+
+const CHRISTMAS_FLAKES = [
+  { left: '6%', delay: '0s', duration: '9.5s', size: 4 },
+  { left: '15%', delay: '-3.2s', duration: '11s', size: 3 },
+  { left: '24%', delay: '-6.1s', duration: '8.8s', size: 5 },
+  { left: '34%', delay: '-1.8s', duration: '10.4s', size: 4 },
+  { left: '46%', delay: '-4.9s', duration: '12s', size: 3 },
+  { left: '56%', delay: '-2.3s', duration: '9.2s', size: 4 },
+  { left: '67%', delay: '-7.4s', duration: '11.4s', size: 5 },
+  { left: '76%', delay: '-0.9s', duration: '10s', size: 3 },
+  { left: '85%', delay: '-5.5s', duration: '8.6s', size: 4 },
+  { left: '94%', delay: '-3.8s', duration: '11.8s', size: 4 },
+] as const;
+
+const NEW_YEAR_STARS = [
+  { left: '8%', top: '16%', delay: '0s', color: '#ffe27a' },
+  { left: '14%', top: '76%', delay: '-1.4s', color: '#78d2ff' },
+  { left: '22%', top: '34%', delay: '-2.8s', color: '#fff3b8' },
+  { left: '30%', top: '84%', delay: '-0.7s', color: '#ffe27a' },
+  { left: '70%', top: '18%', delay: '-2.1s', color: '#fff3b8' },
+  { left: '78%', top: '80%', delay: '-3.3s', color: '#78d2ff' },
+  { left: '86%', top: '32%', delay: '-1.1s', color: '#ffe27a' },
+  { left: '91%', top: '64%', delay: '-2.5s', color: '#ff9ae8' },
+  { left: '6%', top: '52%', delay: '-1.9s', color: '#fff3b8' },
+  { left: '94%', top: '14%', delay: '-0.4s', color: '#78d2ff' },
+] as const;
 
 interface GameTableProps {
   initialState: GameState;
@@ -308,8 +339,15 @@ export function GameTable({
       return;
     }
 
-    const activePlayer = state.players[state.currentPlayerIndex];
-    if (!activePlayer || activePlayer.isHuman) return;
+    if (state.simultaneousBidding && state.phase === 'BIDDING') {
+      const hasEligibleBot = state.players.some(
+        (p, idx) => !p.isHuman && canPlayerBidNow(state, idx),
+      );
+      if (!hasEligibleBot) return;
+    } else {
+      const activePlayer = state.players[state.currentPlayerIndex];
+      if (!activePlayer || activePlayer.isHuman) return;
+    }
 
     if (onlineMode) {
       if (onlineMode.busy) return;
@@ -375,9 +413,17 @@ export function GameTable({
     () => getOrderedOpponents(state.players, localPlayerIndex),
     [state.players, localPlayerIndex],
   );
+  const isSimultaneousBidding = Boolean(state.simultaneousBidding) && state.phase === 'BIDDING';
+  const tournamentDealerStage = isTournamentDealerStage(state);
+  const readyBidsCount = state.players.filter((p) => p.bid !== null || p.bidSubmitted).length;
+  const nonDealerReadyCount = state.players.filter(
+    (p, idx) => idx !== state.dealerIndex && (p.bid !== null || p.bidSubmitted),
+  ).length;
   const isHumanTurn =
-    (state.phase === 'CHOOSE_TRUMP' || state.phase === 'BIDDING' || state.phase === 'PLAYING') &&
-    state.currentPlayerIndex === localPlayerIndex;
+    state.phase === 'BIDDING'
+      ? canPlayerBidNow(state, localPlayerIndex)
+      : (state.phase === 'CHOOSE_TRUMP' || state.phase === 'PLAYING') &&
+        state.currentPlayerIndex === localPlayerIndex;
 
   const ledSuit = useMemo(() => getLedSuit(state.currentTrick), [state.currentTrick]);
 
@@ -648,7 +694,25 @@ export function GameTable({
 
   const humanPrompt = () => {
     if (state.phase === 'CHOOSE_TRUMP' && isHumanTurn) return 'Sua vez: escolha o trunfo';
-    if (state.phase === 'BIDDING' && isHumanTurn) return 'Sua vez: faça sua aposta';
+    if (state.phase === 'BIDDING') {
+      if (isHumanTurn) {
+        if (isSimultaneousBidding && tournamentDealerStage && localPlayerIndex === state.dealerIndex) {
+          return 'Todos apostaram! Carteador, feche sua aposta';
+        }
+        if (isSimultaneousBidding) {
+          return 'Faça sua aposta (oculta até todos confirmarem)';
+        }
+        return 'Sua vez: faça sua aposta';
+      }
+      if (isSimultaneousBidding) {
+        if (human.bid !== null) {
+          return `Aposta registrada (${human.bid})! Aguardando os outros (${readyBidsCount}/${state.players.length})`;
+        }
+        if (state.config.forbidEvenBids && localPlayerIndex === state.dealerIndex) {
+          return `Você é o carteador — aguardando os demais (${nonDealerReadyCount}/${state.players.length - 1})`;
+        }
+      }
+    }
     if (state.phase === 'PLAYING' && isHumanTurn) {
       return selectedCard ? 'Toque novamente para jogar' : 'Sua vez: escolha uma carta';
     }
@@ -788,13 +852,16 @@ export function GameTable({
         <section className="opponents-strip" aria-label="Adversários">
           {opponents.map((bot) => {
             const isActive =
-              state.phase !== 'TRICK_RESULT' &&
-              state.phase !== 'ROUND_SUMMARY' &&
-              state.phase !== 'GAME_OVER' &&
-              state.currentPlayerIndex === bot.id;
+              isSimultaneousBidding
+                ? canPlayerBidNow(state, bot.id)
+                : state.phase !== 'TRICK_RESULT' &&
+                  state.phase !== 'ROUND_SUMMARY' &&
+                  state.phase !== 'GAME_OVER' &&
+                  state.currentPlayerIndex === bot.id;
             const isDealer = state.dealerIndex === bot.id;
             const avatar = AVATAR_SPRITES[bot.avatarId] ?? AVATAR_SPRITES['bot-aldric'];
             const bidClass = getBidStatusClass(bot.tricksWon, bot.bid);
+            const isHiddenReady = isSimultaneousBidding && bot.bid === null && Boolean(bot.bidSubmitted);
 
             return (
               <div
@@ -826,10 +893,16 @@ export function GameTable({
                 <div className="seat-stats">
                   <span className="seat-score">{bot.score} pt</span>
                   <span
-                    className={`seat-bid ${bidClass}`}
-                    title={bot.bid === null ? 'Ainda não apostou' : `Vazas ganhas / Aposta: ${bot.tricksWon} de ${bot.bid}`}
+                    className={`seat-bid ${isHiddenReady ? 'is-ready' : bidClass}`}
+                    title={
+                      isHiddenReady
+                        ? 'Aposta oculta registrada — será revelada quando todos apostarem'
+                        : bot.bid === null
+                          ? 'Ainda não apostou'
+                          : `Vazas ganhas / Aposta: ${bot.tricksWon} de ${bot.bid}`
+                    }
                   >
-                    {bot.bid === null ? '?' : `${bot.tricksWon}/${bot.bid}`}
+                    {bot.bid !== null ? `${bot.tricksWon}/${bot.bid}` : isHiddenReady ? 'Pronto' : '?'}
                   </span>
                 </div>
                 {onlineMode?.isHost && bot.isHuman && state.phase !== 'GAME_OVER' && (
@@ -866,6 +939,51 @@ export function GameTable({
 
         {/* Center Felt Arena */}
         <main className="table-arena">
+          {tableTheme === 'christmas' && (
+            <div className="theme-decor theme-decor--christmas" aria-hidden="true">
+              <div className="christmas-lights">
+                {Array.from({ length: 10 }, (_, idx) => (
+                  <span
+                    key={idx}
+                    className={`christmas-bulb christmas-bulb--${idx % 4}`}
+                    style={{ animationDelay: `${(idx * 0.27).toFixed(2)}s` }}
+                  />
+                ))}
+              </div>
+              {CHRISTMAS_FLAKES.map((flake, idx) => (
+                <span
+                  key={idx}
+                  className="christmas-flake"
+                  style={{
+                    left: flake.left,
+                    width: flake.size,
+                    height: flake.size,
+                    animationDelay: flake.delay,
+                    animationDuration: flake.duration,
+                  }}
+                />
+              ))}
+            </div>
+          )}
+
+          {tableTheme === 'newyear2027' && (
+            <div className="theme-decor theme-decor--newyear2027" aria-hidden="true">
+              <span className="ny2027-crest">★ 2027 ★</span>
+              {NEW_YEAR_STARS.map((star, idx) => (
+                <span
+                  key={idx}
+                  className="ny2027-star"
+                  style={{
+                    left: star.left,
+                    top: star.top,
+                    backgroundColor: star.color,
+                    animationDelay: star.delay,
+                  }}
+                />
+              ))}
+            </div>
+          )}
+
           {achievementToast && (
             <div className="achievement-toast" role="status" aria-live="polite">
               <span className="achievement-toast__icon">
@@ -1079,8 +1197,15 @@ export function GameTable({
                   <span>Oráculo</span>
                 </TooltipButton>
               )}
-              <span className={`seat-bid ${getBidStatusClass(human.tricksWon, human.bid)}`} style={{ padding: '0.15rem 0.5rem', fontSize: 'var(--text-sm)' }}>
-                {human.bid === null ? 'Aposta: ?' : `Vazas: ${human.tricksWon}/${human.bid}`}
+              <span
+                className={`seat-bid ${state.phase === 'BIDDING' && human.bid !== null ? 'is-ready' : getBidStatusClass(human.tricksWon, human.bid)}`}
+                style={{ padding: '0.15rem 0.5rem', fontSize: 'var(--text-sm)' }}
+              >
+                {human.bid === null
+                  ? 'Aposta: ?'
+                  : state.phase === 'BIDDING'
+                    ? `Aposta: ${human.bid}`
+                    : `Vazas: ${human.tricksWon}/${human.bid}`}
               </span>
             </div>
           </div>
@@ -1142,7 +1267,9 @@ export function GameTable({
               <div className="action-tray__title">
                 <span>Quantas vazas você vai ganhar?</span>
                 <span className="action-tray__sub">
-                  Soma: {totalBidsSoFar}/{state.round}
+                  {isSimultaneousBidding && !tournamentDealerStage
+                    ? `Prontos: ${readyBidsCount}/${state.players.length}`
+                    : `Soma: ${totalBidsSoFar}/${state.round}`}
                   {state.round >= 6 ? ' · Deslize →' : ''}
                 </span>
               </div>
