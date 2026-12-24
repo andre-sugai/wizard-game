@@ -7,6 +7,15 @@ e este projeto adere ao [Semantic Versioning 2.0.0](https://semver.org/lang/pt-B
 
 ## [Não lançado]
 
+## [1.5.3] - 2026-12-23
+
+### Corrigido
+- Corrigida sobreposição da área central do tabuleiro sobre os adversários e o botão Oráculo em rodadas avançadas no mobile (`overflow: hidden` na arena, `z-index` no dock e remoção da zona tracejada vazia durante apostas).
+- Ajustado espaçamento do HUD superior em telas estreitas para evitar colisão entre o indicador de Trunfo e o botão `1x`.
+
+### Alterado
+- Seletor de apostas convertido para faixa horizontal deslizável de 1 linha com `scroll-snap`, mantendo botões confortáveis (44×44px) e foco automático na sugestão do Oráculo.
+
 ## [1.5.2] - 2026-12-23
 
 ### Corrigido

@@ -97,6 +97,7 @@ export function GameTable({
 
   const hintTimerRef = useRef<number | null>(null);
   const reactionTimerRef = useRef<number | null>(null);
+  const bidGridRef = useRef<HTMLDivElement | null>(null);
   const reactionKeyRef = useRef(0);
   const prevRoundRef = useRef<number>(initialState.round);
   const prevPhaseRef = useRef<GameState['phase']>(initialState.phase);
@@ -310,6 +311,19 @@ export function GameTable({
       setSelectedCardId(null);
     }
   }, [state.phase, isHumanTurn]);
+
+  // Keep the Oracle-recommended bid visible inside the horizontal bid strip
+  useEffect(() => {
+    if (state.phase !== 'BIDDING' || oracleAdvice?.recommendedBid === undefined) {
+      return;
+    }
+    const container = bidGridRef.current;
+    if (!container) return;
+    const target = container.querySelector<HTMLButtonElement>(
+      `[data-bid="${oracleAdvice.recommendedBid}"]`,
+    );
+    target?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+  }, [state.phase, oracleAdvice?.recommendedBid]);
 
   const executeHumanPlay = (card: Card) => {
     setSelectedCardId(null);
@@ -643,54 +657,53 @@ export function GameTable({
             {humanPrompt() ?? state.statusMessage}
           </div>
 
-          <div
-            className={`trick-zone ${state.phase === 'TRICK_RESULT' ? 'is-resolving' : ''}`}
-            aria-label="Cartas na mesa"
-          >
-            {state.currentTrick.length === 0 ? (
-              <p className="trick-empty">
-                {state.phase === 'BIDDING'
-                  ? 'Aguardando as apostas da rodada.'
-                  : state.phase === 'CHOOSE_TRUMP'
-                    ? 'Aguardando escolha do trunfo.'
-                    : 'Nenhuma carta jogada ainda nesta vaza.'}
-              </p>
-            ) : (
-              state.currentTrick.map((entry) => {
-                const isWinner = currentWinningPlayer === entry.playerIndex;
-                const player = state.players[entry.playerIndex];
-                const isTrumpCard =
-                  state.trumpSuit !== null &&
-                  entry.card.kind === 'suit' &&
-                  entry.card.suit === state.trumpSuit;
-                const originClass = getTrickOriginClass(entry.playerIndex, state.players.length);
-                const specialClass = entry.card.kind === 'jester' ? 'trick-slot--jester' : '';
+          {!(
+            (state.phase === 'BIDDING' || state.phase === 'CHOOSE_TRUMP') &&
+            state.currentTrick.length === 0
+          ) && (
+            <div
+              className={`trick-zone ${state.phase === 'TRICK_RESULT' ? 'is-resolving' : ''}`}
+              aria-label="Cartas na mesa"
+            >
+              {state.currentTrick.length === 0 ? (
+                <p className="trick-empty">Nenhuma carta jogada ainda nesta vaza.</p>
+              ) : (
+                state.currentTrick.map((entry) => {
+                  const isWinner = currentWinningPlayer === entry.playerIndex;
+                  const player = state.players[entry.playerIndex];
+                  const isTrumpCard =
+                    state.trumpSuit !== null &&
+                    entry.card.kind === 'suit' &&
+                    entry.card.suit === state.trumpSuit;
+                  const originClass = getTrickOriginClass(entry.playerIndex, state.players.length);
+                  const specialClass = entry.card.kind === 'jester' ? 'trick-slot--jester' : '';
 
-                return (
-                  <div
-                    key={`${state.round}-${state.trickNumber}-${entry.playerIndex}-${entry.card.id}`}
-                    className={`trick-slot ${originClass} ${specialClass} ${isWinner ? 'is-winner' : ''}`}
-                  >
-                    {entry.card.kind === 'wizard' && (
-                      <span className="wizard-sparkles" aria-hidden="true">
-                        <span className="wizard-spark" />
-                        <span className="wizard-spark" />
-                        <span className="wizard-spark" />
-                        <span className="wizard-spark" />
-                      </span>
-                    )}
-                    <PixelCard
-                      card={entry.card}
-                      size="sm"
-                      winning={isWinner}
-                      isTrump={isTrumpCard}
-                    />
-                    <span className="trick-slot__name">{player.name}</span>
-                  </div>
-                );
-              })
-            )}
-          </div>
+                  return (
+                    <div
+                      key={`${state.round}-${state.trickNumber}-${entry.playerIndex}-${entry.card.id}`}
+                      className={`trick-slot ${originClass} ${specialClass} ${isWinner ? 'is-winner' : ''}`}
+                    >
+                      {entry.card.kind === 'wizard' && (
+                        <span className="wizard-sparkles" aria-hidden="true">
+                          <span className="wizard-spark" />
+                          <span className="wizard-spark" />
+                          <span className="wizard-spark" />
+                          <span className="wizard-spark" />
+                        </span>
+                      )}
+                      <PixelCard
+                        card={entry.card}
+                        size="sm"
+                        winning={isWinner}
+                        isTrump={isTrumpCard}
+                      />
+                      <span className="trick-slot__name">{player.name}</span>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
 
           {state.phase === 'TRICK_RESULT' && (
             <button
@@ -809,9 +822,10 @@ export function GameTable({
                 <span>Quantas vazas você vai ganhar?</span>
                 <span className="action-tray__sub">
                   Soma: {totalBidsSoFar}/{state.round}
+                  {state.round >= 6 ? ' · Deslize →' : ''}
                 </span>
               </div>
-              <div className="bid-grid">
+              <div ref={bidGridRef} className="bid-grid">
                 {Array.from({ length: state.round + 1 }, (_, n) => {
                   const isForbidden = forbiddenHumanBid !== null && n === forbiddenHumanBid;
                   const isRecommended = oracleAdvice?.recommendedBid === n;
@@ -819,6 +833,7 @@ export function GameTable({
                     <button
                       key={n}
                       type="button"
+                      data-bid={n}
                       className={`bid-btn ${isForbidden ? 'is-forbidden' : ''} ${isRecommended ? 'is-recommended' : ''}`}
                       aria-disabled={isForbidden || undefined}
                       aria-label={isForbidden ? `Apostar ${n} (proibido pela regra de torneio)` : `Apostar ${n} vazas`}
