@@ -7,6 +7,11 @@ e este projeto adere ao [Semantic Versioning 2.0.0](https://semver.org/lang/pt-B
 
 ## [Não lançado]
 
+## [1.6.1] - 2026-12-24
+
+### Corrigido
+- Reforçadas as durações dos pulsos de vibração tátil (35–120 ms) para melhor percepção em celulares Android, adicionada vibração síncrona ao apostar/jogar carta e incluído botão *Testar* com diagnóstico em *Som e Música*.
+
 ## [1.6.0] - 2026-12-24
 
 ### Adicionado

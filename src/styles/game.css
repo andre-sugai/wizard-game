@@ -2039,6 +2039,28 @@
   color: var(--text-muted);
 }
 
+.haptics-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.haptics-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid #26304d;
+}
+
+.haptics-card__hint {
+  font-size: 0.88rem;
+  line-height: 1.2;
+  color: var(--text-muted);
+  flex: 1 1 auto;
+}
+
 .volume-row__header {
   display: flex;
   align-items: center;

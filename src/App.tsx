@@ -18,7 +18,7 @@ import {
   saveStats,
 } from './engine/stats';
 import { isSoundMuted, playClick, setSoundMuted } from './audio/sfx';
-import { isHapticsEnabled, setHapticsEnabled, triggerHaptic } from './audio/haptics';
+import { isHapticsEnabled, setHapticsEnabled, vibrateTest } from './audio/haptics';
 import {
   MusicTrackSelection,
   getMusicTrack,
@@ -286,7 +286,7 @@ export function App() {
     const next = !hapticsEnabled;
     setHapticsEnabledState(next);
     setHapticsEnabled(next);
-    if (next) triggerHaptic(16);
+    if (next) vibrateTest();
     playClick();
   };
 

@@ -37,7 +37,7 @@ import {
   playVictory,
   playWizard,
 } from '../audio/sfx';
-import { vibrateExactBid, vibrateTrickWin, vibrateWizard } from '../audio/haptics';
+import { vibrateExactBid, vibrateTap, vibrateTrickWin, vibrateWizard } from '../audio/haptics';
 import { PixelCard } from './PixelCard';
 import { PixelDialog } from './PixelDialog';
 import { PixelSprite } from './PixelSprite';
@@ -189,11 +189,13 @@ export function GameTable({
           }
         } else if (state.phase === 'GAME_OVER') {
           playVictory();
-          vibrateExactBid();
+          const sorted = [...state.players].sort((a, b) => b.score - a.score || a.id - b.id);
+          const rank = sorted.findIndex((p) => p.id === 0) + 1;
+          if (rank === 1 || (lastEntry && lastEntry.bids[0] === lastEntry.tricksWon[0])) {
+            vibrateExactBid();
+          }
           if (!recordedMatchRef.current) {
             recordedMatchRef.current = true;
-            const sorted = [...state.players].sort((a, b) => b.score - a.score || a.id - b.id);
-            const rank = sorted.findIndex((p) => p.id === 0) + 1;
             const exactBids = state.history.reduce(
               (acc, entry) => acc + (entry.bids[0] === entry.tricksWon[0] ? 1 : 0),
               0,
@@ -350,8 +352,10 @@ export function GameTable({
       vibrateWizard();
     } else if (card.kind === 'jester') {
       playJester();
+      vibrateTap();
     } else {
       sfxCard();
+      vibrateTap();
     }
     setState((curr) => playCard(curr, 0, card.id));
   };
@@ -385,6 +389,7 @@ export function GameTable({
 
   const handleChooseTrump = (suit: Suit) => {
     playWizard();
+    vibrateTap();
     setOracleAdvice(null);
     setState((curr) => chooseTrump(curr, suit));
   };
@@ -395,6 +400,7 @@ export function GameTable({
       return;
     }
     playClick();
+    vibrateTap();
     setOracleAdvice(null);
     setState((curr) => submitBid(curr, 0, bid));
   };

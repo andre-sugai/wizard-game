@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import {
   MUSIC_TRACKS,
   MusicTrackSelection,
   resolveTrackForTheme,
 } from '../audio/lofiMusic';
+import { isHapticsSupported, vibrateTest } from '../audio/haptics';
 import { playClick } from '../audio/sfx';
 import { TableTheme } from '../engine/types';
 import { PixelDialog } from './PixelDialog';
@@ -38,6 +40,8 @@ export function AudioDialog({
   onToggleSfx,
   onToggleHaptics,
 }: AudioDialogProps) {
+  const [hapticFeedback, setHapticFeedback] = useState<string | null>(null);
+  const hapticsSupported = isHapticsSupported();
   const percent = Math.round(musicVolume * 100);
   const autoTrackId = resolveTrackForTheme(tableTheme);
   const autoTrack = MUSIC_TRACKS.find((t) => t.id === autoTrackId) ?? MUSIC_TRACKS[0];
@@ -46,10 +50,25 @@ export function AudioDialog({
       ? `Automática (${autoTrack.title})`
       : (MUSIC_TRACKS.find((t) => t.id === musicTrack)?.title ?? MUSIC_TRACKS[0].title);
 
+  const handleClose = () => {
+    setHapticFeedback(null);
+    onClose();
+  };
+
+  const handleTestHaptics = () => {
+    const sent = vibrateTest();
+    playClick();
+    setHapticFeedback(
+      sent
+        ? 'Pulso enviado! Se não sentiu, verifique no Android: Não Perturbe, Economia de bateria ou Feedback tátil do sistema.'
+        : 'O navegador bloqueou a vibração (verifique permissões, modo silencioso ou Economia de bateria).',
+    );
+  };
+
   return (
     <PixelDialog
       open={open}
-      onClose={onClose}
+      onClose={handleClose}
       title="Som e Música"
       titleId="audio-dialog-title"
       closedBy="any"
@@ -59,7 +78,7 @@ export function AudioDialog({
           className="px-btn px-btn--primary"
           onClick={() => {
             playClick();
-            onClose();
+            handleClose();
           }}
         >
           Fechar
@@ -161,19 +180,39 @@ export function AudioDialog({
           />
         </label>
 
-        <label className="switch-row audio-card">
-          <span className="switch-row__text">
-            <strong>Vibração tátil</strong>
-            <span className="switch-row__sub">
-              {hapticsEnabled ? 'Ativada no celular (Mago, vaza e aposta)' : 'Desativada'}
+        <div className="audio-card haptics-card">
+          <label className="switch-row">
+            <span className="switch-row__text">
+              <strong>Vibração tátil</strong>
+              <span className="switch-row__sub">
+                {hapticsEnabled ? 'Ativada no celular (jogada, aposta, Mago e vaza)' : 'Desativada'}
+              </span>
             </span>
-          </span>
-          <input
-            type="checkbox"
-            checked={hapticsEnabled}
-            onChange={() => onToggleHaptics()}
-          />
-        </label>
+            <input
+              type="checkbox"
+              checked={hapticsEnabled}
+              onChange={() => {
+                setHapticFeedback(null);
+                onToggleHaptics();
+              }}
+            />
+          </label>
+          <div className="haptics-card__footer">
+            <span className="haptics-card__hint">
+              {!hapticsSupported
+                ? 'Este navegador não suporta a API de vibração (ex.: desktop ou iOS Safari).'
+                : hapticFeedback ?? 'Toque em Testar para conferir no seu aparelho.'}
+            </span>
+            <button
+              type="button"
+              className="px-btn px-btn--sm"
+              disabled={!hapticsEnabled || !hapticsSupported}
+              onClick={handleTestHaptics}
+            >
+              Testar
+            </button>
+          </div>
+        </div>
       </div>
     </PixelDialog>
   );

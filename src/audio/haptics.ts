@@ -38,14 +38,22 @@ export function triggerHaptic(pattern: number | number[]): boolean {
   }
 }
 
-export function vibrateWizard(): boolean {
-  return triggerHaptic([24, 30, 42]);
+export function vibrateTap(): boolean {
+  return triggerHaptic(35);
+}
+
+export function vibrateTest(): boolean {
+  return triggerHaptic([60, 50, 100]);
 }
 
 export function vibrateTrickWin(): boolean {
-  return triggerHaptic(22);
+  return triggerHaptic(70);
+}
+
+export function vibrateWizard(): boolean {
+  return triggerHaptic([60, 45, 110]);
 }
 
 export function vibrateExactBid(): boolean {
-  return triggerHaptic([18, 35, 18, 35, 36]);
+  return triggerHaptic([55, 50, 55, 50, 120]);
 }
