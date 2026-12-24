@@ -1,0 +1,4 @@
+project_id = "izhlkfomptpilgtvijao"
+
+[functions.wizard-room]
+verify_jwt = false

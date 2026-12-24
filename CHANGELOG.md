@@ -7,6 +7,12 @@ e este projeto adere ao [Semantic Versioning 2.0.0](https://semver.org/lang/pt-B
 
 ## [Não lançado]
 
+## [1.7.0] - 2026-12-24
+
+### Adicionado
+- **Multiplayer online por sala/link (Supabase):** crie uma sala com código curto (ex.: `M4GO`), envie o link direto (`?sala=XXXX`) para amigos jogarem em tempo real de qualquer celular ou PC, com **mãos privadas** validadas pela Edge Function `wizard-room`, sincronização via Supabase Realtime Broadcast, reconexão automática por token, opção de completar vagas com bots, botão para passar jogador desconectado para bot e avanço automático de vaza (~2,5s).
+- Migration SQL com RLS estrito em `supabase/migrations/20261224000000_multiplayer_rooms.sql` e `.env.example` documentando `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`.
+
 ## [1.6.1] - 2026-12-24
 
 ### Corrigido

@@ -144,6 +144,7 @@ export interface PlayerState {
   avatarId: string;
   personality?: BotPersonality;
   hand: Card[];
+  handCount?: number;
   bid: number | null;
   tricksWon: number;
   score: number;

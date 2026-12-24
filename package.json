@@ -1,7 +1,7 @@
 {
   "name": "wizard-16bit",
   "private": true,
-  "version": "1.6.1",
+  "version": "1.7.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -16,6 +16,7 @@
   "dependencies": {
     "@oddbird/css-anchor-positioning": "^0.11.0",
     "@oddbird/popover-polyfill": "^0.7.3",
+    "@supabase/supabase-js": "^2.121.0",
     "interestfor": "^1.0.14",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

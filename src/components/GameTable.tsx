@@ -21,9 +21,12 @@ import {
   submitBid,
 } from '../engine/wizardEngine';
 import { chooseAIBid, chooseAICard, chooseAITrump } from '../engine/wizardAI';
+import { getOrderedOpponents, getSeatTrickOriginClass } from '../engine/playerView';
 import { BotReaction, pickBotCardReaction, pickBotTrickReaction } from '../engine/botReactions';
 import { OracleAdvice, getOracleAdvice } from '../engine/oracle';
 import { AchievementDef } from '../engine/stats';
+import { buildRoomInviteUrl } from '../multiplayer/roomApi';
+import { OnlineGameBridge } from '../multiplayer/types';
 import { AVATAR_SPRITES, SUIT_ICON_SPRITES, UI_ICON_SPRITES } from '../art/pixelSprites';
 import {
   playCard as sfxCard,
@@ -47,19 +50,13 @@ import { VictoryConfetti } from './VictoryConfetti';
 
 const DEAL_DELAYS = [0, 42, 76, 104, 126, 144, 158, 170] as const;
 
-function getTrickOriginClass(playerIndex: number, playerCount: number): string {
-  if (playerIndex === 0) return 'trick-slot--from-bottom';
-  if (playerIndex === 1) return 'trick-slot--from-top-left';
-  if (playerIndex === playerCount - 1) return 'trick-slot--from-top-right';
-  return 'trick-slot--from-top';
-}
-
 interface GameTableProps {
   initialState: GameState;
   tableTheme: TableTheme;
   soundActive: boolean;
   externalModalOpen?: boolean;
   achievementToast: AchievementDef | null;
+  onlineMode?: OnlineGameBridge;
   onGameStateChange?: (state: GameState) => void;
   onRoundCompleted: (info: { round: number; bid: number; tricksWon: number }) => void;
   onMatchCompleted: (info: {
@@ -83,6 +80,7 @@ export function GameTable({
   soundActive,
   externalModalOpen = false,
   achievementToast,
+  onlineMode,
   onGameStateChange,
   onRoundCompleted,
   onMatchCompleted,
@@ -91,7 +89,9 @@ export function GameTable({
   onRestart,
   onReturnHome,
 }: GameTableProps) {
+  const localPlayerIndex = onlineMode ? onlineMode.seatIndex : 0;
   const [state, setState] = useState<GameState>(initialState);
+  const [copiedRoomToast, setCopiedRoomToast] = useState(false);
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [hintMessage, setHintMessage] = useState<string | null>(null);
   const [oracleAdvice, setOracleAdvice] = useState<OracleAdvice | null>(null);
@@ -117,21 +117,25 @@ export function GameTable({
   // Reset internal state when a brand-new or resumed game starts
   useEffect(() => {
     setState(initialState);
-    setSelectedCardId(null);
-    setHintMessage(null);
-    setOracleAdvice(null);
-    setReaction(null);
-    prevRoundRef.current = initialState.round;
-    prevPhaseRef.current = initialState.phase;
-    recordedRoundsRef.current = new Set(initialState.history.map((entry) => entry.round));
-    recordedMatchRef.current = false;
-    playDeal();
-  }, [initialState]);
+    if (!onlineMode) {
+      setSelectedCardId(null);
+      setHintMessage(null);
+      setOracleAdvice(null);
+      setReaction(null);
+      prevRoundRef.current = initialState.round;
+      prevPhaseRef.current = initialState.phase;
+      recordedRoundsRef.current = new Set(initialState.history.map((entry) => entry.round));
+      recordedMatchRef.current = false;
+      playDeal();
+    }
+  }, [initialState, onlineMode]);
 
-  // Persist game state for resume support
+  // Persist solo game state for resume support
   useEffect(() => {
-    onGameStateChange?.(state);
-  }, [state, onGameStateChange]);
+    if (!onlineMode) {
+      onGameStateChange?.(state);
+    }
+  }, [state, onlineMode, onGameStateChange]);
 
   const showReaction = (playerId: number, text: string) => {
     reactionKeyRef.current += 1;
@@ -157,7 +161,7 @@ export function GameTable({
 
     if (prevPhase !== state.phase) {
       if (state.phase === 'TRICK_RESULT') {
-        if (state.lastTrickWinner === 0) {
+        if (state.lastTrickWinner === localPlayerIndex) {
           playTrickWin();
           vibrateTrickWin();
         } else {
@@ -175,13 +179,13 @@ export function GameTable({
           recordedRoundsRef.current.add(lastEntry.round);
           onRoundCompleted({
             round: lastEntry.round,
-            bid: lastEntry.bids[0],
-            tricksWon: lastEntry.tricksWon[0],
+            bid: lastEntry.bids[localPlayerIndex],
+            tricksWon: lastEntry.tricksWon[localPlayerIndex],
           });
         }
 
         if (state.phase === 'ROUND_SUMMARY') {
-          if (lastEntry && lastEntry.roundPoints[0] >= 0) {
+          if (lastEntry && lastEntry.roundPoints[localPlayerIndex] >= 0) {
             playRoundSuccess();
             vibrateExactBid();
           } else {
@@ -190,18 +194,22 @@ export function GameTable({
         } else if (state.phase === 'GAME_OVER') {
           playVictory();
           const sorted = [...state.players].sort((a, b) => b.score - a.score || a.id - b.id);
-          const rank = sorted.findIndex((p) => p.id === 0) + 1;
-          if (rank === 1 || (lastEntry && lastEntry.bids[0] === lastEntry.tricksWon[0])) {
+          const rank = sorted.findIndex((p) => p.id === localPlayerIndex) + 1;
+          if (
+            rank === 1 ||
+            (lastEntry && lastEntry.bids[localPlayerIndex] === lastEntry.tricksWon[localPlayerIndex])
+          ) {
             vibrateExactBid();
           }
           if (!recordedMatchRef.current) {
             recordedMatchRef.current = true;
             const exactBids = state.history.reduce(
-              (acc, entry) => acc + (entry.bids[0] === entry.tricksWon[0] ? 1 : 0),
+              (acc, entry) =>
+                acc + (entry.bids[localPlayerIndex] === entry.tricksWon[localPlayerIndex] ? 1 : 0),
               0,
             );
             onMatchCompleted({
-              score: state.players[0].score,
+              score: state.players[localPlayerIndex].score,
               rank,
               playerCount: state.players.length,
               maxRounds: state.maxRounds,
@@ -213,7 +221,7 @@ export function GameTable({
         }
       }
     }
-  }, [state, onRoundCompleted, onMatchCompleted]);
+  }, [state, localPlayerIndex, onRoundCompleted, onMatchCompleted]);
 
   // Clear timers on unmount
   useEffect(() => {
@@ -233,7 +241,7 @@ export function GameTable({
     }, 3000);
   };
 
-  // Drive AI turns (TRICK_RESULT waits for explicit user click)
+  // Drive AI turns (solo runs locally; online invokes server bot_step with host priority)
   useEffect(() => {
     if (
       state.phase === 'TRICK_RESULT' ||
@@ -245,6 +253,15 @@ export function GameTable({
 
     const activePlayer = state.players[state.currentPlayerIndex];
     if (!activePlayer || activePlayer.isHuman) return;
+
+    if (onlineMode) {
+      if (onlineMode.busy) return;
+      const waitMs = onlineMode.isHost ? delayMs : 2200;
+      const timer = window.setTimeout(() => {
+        void onlineMode.onBotStep();
+      }, waitMs);
+      return () => window.clearTimeout(timer);
+    }
 
     const timer = window.setTimeout(() => {
       let pendingReaction: { playerId: number; text: string } | null = null;
@@ -283,13 +300,27 @@ export function GameTable({
     }, delayMs);
 
     return () => window.clearTimeout(timer);
-  }, [state, delayMs]);
+  }, [state, delayMs, onlineMode]);
 
-  const human = state.players[0];
-  const opponents = state.players.slice(1);
+  // Auto-advance trick result in online mode so matches stay flowing
+  useEffect(() => {
+    if (!onlineMode || state.phase !== 'TRICK_RESULT' || onlineMode.busy) return;
+    const isPriority = onlineMode.isHost || state.lastTrickWinner === localPlayerIndex;
+    const waitMs = isPriority ? 2500 : 4000;
+    const timer = window.setTimeout(() => {
+      void onlineMode.onAction({ actionType: 'RESOLVE_TRICK' });
+    }, waitMs);
+    return () => window.clearTimeout(timer);
+  }, [onlineMode, state.phase, state.lastTrickWinner, localPlayerIndex]);
+
+  const human = state.players[localPlayerIndex] ?? state.players[0];
+  const opponents = useMemo(
+    () => getOrderedOpponents(state.players, localPlayerIndex),
+    [state.players, localPlayerIndex],
+  );
   const isHumanTurn =
     (state.phase === 'CHOOSE_TRUMP' || state.phase === 'BIDDING' || state.phase === 'PLAYING') &&
-    state.currentPlayerIndex === 0;
+    state.currentPlayerIndex === localPlayerIndex;
 
   const ledSuit = useMemo(() => getLedSuit(state.currentTrick), [state.currentTrick]);
 
@@ -311,8 +342,9 @@ export function GameTable({
   );
 
   const forbiddenHumanBid = useMemo(
-    () => (state.phase === 'BIDDING' && isHumanTurn ? getForbiddenBid(state, 0) : null),
-    [state.phase, isHumanTurn, state],
+    () =>
+      state.phase === 'BIDDING' && isHumanTurn ? getForbiddenBid(state, localPlayerIndex) : null,
+    [state.phase, isHumanTurn, state, localPlayerIndex],
   );
 
   const selectedCard = useMemo(
@@ -357,7 +389,11 @@ export function GameTable({
       sfxCard();
       vibrateTap();
     }
-    setState((curr) => playCard(curr, 0, card.id));
+    if (onlineMode) {
+      void onlineMode.onAction({ actionType: 'PLAY_CARD', cardId: card.id });
+    } else {
+      setState((curr) => playCard(curr, localPlayerIndex, card.id));
+    }
   };
 
   const handleCardTap = (card: Card) => {
@@ -391,7 +427,11 @@ export function GameTable({
     playWizard();
     vibrateTap();
     setOracleAdvice(null);
-    setState((curr) => chooseTrump(curr, suit));
+    if (onlineMode) {
+      void onlineMode.onAction({ actionType: 'CHOOSE_TRUMP', suit });
+    } else {
+      setState((curr) => chooseTrump(curr, suit));
+    }
   };
 
   const handleSubmitBid = (bid: number) => {
@@ -402,7 +442,11 @@ export function GameTable({
     playClick();
     vibrateTap();
     setOracleAdvice(null);
-    setState((curr) => submitBid(curr, 0, bid));
+    if (onlineMode) {
+      void onlineMode.onAction({ actionType: 'SUBMIT_BID', bid });
+    } else {
+      setState((curr) => submitBid(curr, localPlayerIndex, bid));
+    }
   };
 
   const handleToggleOracle = () => {
@@ -411,7 +455,7 @@ export function GameTable({
       setOracleAdvice(null);
       return;
     }
-    const advice = getOracleAdvice(state);
+    const advice = getOracleAdvice(state, localPlayerIndex);
     setOracleAdvice(advice);
   };
 
@@ -458,13 +502,21 @@ export function GameTable({
           event.preventDefault();
           playClick();
           setReaction(null);
-          setState((curr) => resolveTrick(curr));
+          if (onlineMode) {
+            void onlineMode.onAction({ actionType: 'RESOLVE_TRICK' });
+          } else {
+            setState((curr) => resolveTrick(curr));
+          }
           return;
         }
         if (state.phase === 'ROUND_SUMMARY') {
           event.preventDefault();
           playClick();
-          setState((curr) => advanceToNextRound(curr));
+          if (onlineMode) {
+            void onlineMode.onAction({ actionType: 'NEXT_ROUND' });
+          } else {
+            setState((curr) => advanceToNextRound(curr));
+          }
           return;
         }
         if (state.phase === 'PLAYING' && isHumanTurn && selectedCard) {
@@ -516,7 +568,7 @@ export function GameTable({
     [state.players],
   );
   const humanWon =
-    state.phase === 'GAME_OVER' && rankedPlayers.length > 0 && rankedPlayers[0].isHuman;
+    state.phase === 'GAME_OVER' && rankedPlayers.length > 0 && rankedPlayers[0].id === localPlayerIndex;
 
   const exactHitsByPlayer = useMemo(() => {
     const counts: Record<number, number> = {};
@@ -599,6 +651,23 @@ export function GameTable({
           </div>
 
           <div className="hud-group">
+            {onlineMode && (
+              <TooltipButton
+                type="button"
+                className="px-btn px-btn--sm hud-room-pill"
+                onClick={() => {
+                  playClick();
+                  const url = buildRoomInviteUrl(onlineMode.roomCode);
+                  void navigator.clipboard?.writeText(url).catch(() => {});
+                  setCopiedRoomToast(true);
+                  window.setTimeout(() => setCopiedRoomToast(false), 1800);
+                }}
+                tooltip="Copiar link de convite da sala"
+                tooltipPlacement="bottom-end"
+              >
+                {copiedRoomToast ? 'Copiado!' : `Sala ${onlineMode.roomCode}`}
+              </TooltipButton>
+            )}
             <TooltipButton
               type="button"
               className="px-btn px-btn--icon px-btn--sm"
@@ -717,6 +786,20 @@ export function GameTable({
                     {bot.bid === null ? '?' : `${bot.tricksWon}/${bot.bid}`}
                   </span>
                 </div>
+                {onlineMode?.isHost && bot.isHuman && state.phase !== 'GAME_OVER' && (
+                  <button
+                    type="button"
+                    className="seat-bot-takeover"
+                    disabled={onlineMode.busy}
+                    onClick={() => {
+                      playClick();
+                      void onlineMode.onReplaceWithBot(bot.id);
+                    }}
+                    title={`Substituir ${bot.name} por um bot`}
+                  >
+                    Passar p/ Bot
+                  </button>
+                )}
               </div>
             );
           })}
@@ -800,7 +883,11 @@ export function GameTable({
                     state.trumpSuit !== null &&
                     entry.card.kind === 'suit' &&
                     entry.card.suit === state.trumpSuit;
-                  const originClass = getTrickOriginClass(entry.playerIndex, state.players.length);
+                  const originClass = getSeatTrickOriginClass(
+                    entry.playerIndex,
+                    localPlayerIndex,
+                    state.players.length,
+                  );
                   const specialClass = entry.card.kind === 'jester' ? 'trick-slot--jester' : '';
 
                   return (
@@ -837,7 +924,11 @@ export function GameTable({
               onClick={() => {
                 playClick();
                 setReaction(null);
-                setState((curr) => resolveTrick(curr));
+                if (onlineMode) {
+                  void onlineMode.onAction({ actionType: 'RESOLVE_TRICK' });
+                } else {
+                  setState((curr) => resolveTrick(curr));
+                }
               }}
             >
               {state.trickNumber < state.round
@@ -855,7 +946,7 @@ export function GameTable({
             <div className="human-bar__left">
               <div className="seat-avatar" style={{ width: 28, height: 28 }}>
                 <PixelSprite sprite={AVATAR_SPRITES[human.avatarId] ?? AVATAR_SPRITES.hero} />
-                {state.dealerIndex === 0 && (
+                {state.dealerIndex === localPlayerIndex && (
                   <span className="dealer-coin" title="Você é o carteador">
                     D
                   </span>
@@ -1051,7 +1142,11 @@ export function GameTable({
             autoFocus
             onClick={() => {
               playClick();
-              setState((curr) => advanceToNextRound(curr));
+              if (onlineMode) {
+                void onlineMode.onAction({ actionType: 'NEXT_ROUND' });
+              } else {
+                setState((curr) => advanceToNextRound(curr));
+              }
             }}
           >
             Próxima rodada (R{state.round + 1})
@@ -1153,7 +1248,7 @@ export function GameTable({
                 <PixelSprite sprite={UI_ICON_SPRITES.trophy} />
               </div>
               <div className="podium-banner__title">
-                {rankedPlayers[0].isHuman
+                {rankedPlayers[0].id === localPlayerIndex
                   ? 'Vitória do Mestre!'
                   : `${rankedPlayers[0].name} venceu!`}
               </div>
@@ -1245,7 +1340,11 @@ export function GameTable({
           </>
         }
       >
-        <p>Sua partida fica salva automaticamente e pode ser retomada pelo botão &ldquo;Continuar partida&rdquo; no menu principal.</p>
+        <p>
+          {onlineMode
+            ? 'Ao sair, um bot assumirá sua cadeira para que os outros jogadores possam continuar.'
+            : 'Sua partida fica salva automaticamente e pode ser retomada pelo botão "Continuar partida" no menu principal.'}
+        </p>
       </PixelDialog>
 
       {/* Full Scoreboard Dialog */}

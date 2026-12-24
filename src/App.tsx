@@ -37,8 +37,30 @@ import { applyPwaUpdate, subscribeToPwaUpdate } from './utils/pwaUpdate';
 import { AudioDialog } from './components/AudioDialog';
 import { GameTable } from './components/GameTable';
 import { LearnModal } from './components/LearnModal';
+import { OnlineLobby } from './components/OnlineLobby';
 import { StatsDialog } from './components/StatsDialog';
 import { TitleScreen } from './components/TitleScreen';
+import { isSupabaseConfigured } from './multiplayer/supabaseClient';
+import {
+  clearRoomCodeFromUrl,
+  createOnlineRoom,
+  fetchOnlineRoomState,
+  getStoredOnlineRoomCode,
+  joinOnlineRoom,
+  leaveOnlineRoom,
+  readRoomCodeFromUrl,
+  replaceSeatWithBot,
+  saveStoredOnlineRoomCode,
+  sendOnlineAction,
+  sendOnlineBotStep,
+  startOnlineGame,
+  subscribeToOnlineRoom,
+} from './multiplayer/roomApi';
+import {
+  OnlineActionPayload,
+  OnlineGameBridge,
+  OnlineRoomSnapshot,
+} from './multiplayer/types';
 
 const PLAYER_NAME_KEY = 'wizard16bit_player_name';
 const PLAYER_AVATAR_KEY = 'wizard16bit_player_avatar';
@@ -99,6 +121,14 @@ export function App() {
   const [musicTrack, setMusicTrackState] = useState<MusicTrackSelection>(() => getMusicTrack());
   const [pwaUpdateAvailable, setPwaUpdateAvailable] = useState(false);
   const [pwaBannerDismissed, setPwaBannerDismissed] = useState(false);
+  const onlineEnabled = isSupabaseConfigured();
+  const [initialUrlRoomCode] = useState<string | null>(() => readRoomCodeFromUrl());
+  const [onlineOpen, setOnlineOpen] = useState<boolean>(
+    () => onlineEnabled && Boolean(readRoomCodeFromUrl()),
+  );
+  const [onlineSnapshot, setOnlineSnapshot] = useState<OnlineRoomSnapshot | null>(null);
+  const [onlineBusy, setOnlineBusy] = useState(false);
+  const [onlineError, setOnlineError] = useState<string | null>(null);
 
   const toastTimerRef = useRef<number | null>(null);
 
@@ -153,6 +183,62 @@ export function App() {
       }
     });
   }, []);
+
+  // Attempt automatic reconnection if the user reloaded inside an active online room
+  useEffect(() => {
+    if (!onlineEnabled || initialUrlRoomCode) return;
+    const savedCode = getStoredOnlineRoomCode();
+    if (!savedCode) return;
+    let cancelled = false;
+    fetchOnlineRoomState(savedCode)
+      .then((snap) => {
+        if (cancelled) return;
+        if (snap.mySeatIndex !== null && snap.room.status !== 'finished') {
+          setOnlineSnapshot(snap);
+          setOnlineOpen(true);
+        } else {
+          saveStoredOnlineRoomCode(null);
+        }
+      })
+      .catch(() => {
+        saveStoredOnlineRoomCode(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [onlineEnabled, initialUrlRoomCode]);
+
+  // Realtime Broadcast subscription + visibility-aware safety poll for active online room
+  const activeOnlineCode = onlineSnapshot?.room.code ?? null;
+  useEffect(() => {
+    if (!activeOnlineCode) return;
+    let active = true;
+
+    const refresh = () => {
+      if (document.hidden) return;
+      fetchOnlineRoomState(activeOnlineCode)
+        .then((snap) => {
+          if (!active) return;
+          setOnlineSnapshot((curr) => {
+            if (!curr || snap.room.version >= curr.room.version) {
+              return snap;
+            }
+            return curr;
+          });
+        })
+        .catch(() => {
+          // keep current snapshot on transient network hiccups
+        });
+    };
+
+    const unsubscribe = subscribeToOnlineRoom(activeOnlineCode, refresh);
+    const pollId = window.setInterval(refresh, 3500);
+    return () => {
+      active = false;
+      unsubscribe();
+      window.clearInterval(pollId);
+    };
+  }, [activeOnlineCode]);
 
   // Pause Lo-Fi music when the browser tab is hidden
   useEffect(() => {
@@ -307,11 +393,177 @@ export function App() {
     playClick();
   };
 
+  const handleOpenOnline = () => {
+    setOnlineError(null);
+    setOnlineOpen(true);
+  };
+
+  const handleBackFromOnline = () => {
+    clearRoomCodeFromUrl();
+    setOnlineError(null);
+    setOnlineOpen(false);
+  };
+
+  const handleCreateOnlineRoom = async () => {
+    setOnlineBusy(true);
+    setOnlineError(null);
+    try {
+      const snap = await createOnlineRoom(config);
+      setOnlineSnapshot(snap);
+      if (musicEnabled && !isLofiPlaying()) startLofiMusic();
+    } catch (err) {
+      setOnlineError(err instanceof Error ? err.message : 'Erro ao criar sala.');
+    } finally {
+      setOnlineBusy(false);
+    }
+  };
+
+  const handleJoinOnlineRoom = async (code: string) => {
+    setOnlineBusy(true);
+    setOnlineError(null);
+    try {
+      const snap = await joinOnlineRoom(
+        code,
+        config.playerName.trim() || 'Jogador',
+        config.playerAvatarId || 'hero',
+      );
+      setOnlineSnapshot(snap);
+      if (musicEnabled && !isLofiPlaying()) startLofiMusic();
+    } catch (err) {
+      setOnlineError(err instanceof Error ? err.message : 'Não foi possível entrar na sala.');
+    } finally {
+      setOnlineBusy(false);
+    }
+  };
+
+  const handleStartOnlineMatch = async (fillWithBots: boolean) => {
+    if (!onlineSnapshot) return;
+    setOnlineBusy(true);
+    setOnlineError(null);
+    try {
+      const snap = await startOnlineGame(onlineSnapshot.room.code, fillWithBots);
+      setOnlineSnapshot(snap);
+    } catch (err) {
+      setOnlineError(err instanceof Error ? err.message : 'Não foi possível iniciar a partida.');
+    } finally {
+      setOnlineBusy(false);
+    }
+  };
+
+  const handleLeaveOnlineRoom = async () => {
+    const code = onlineSnapshot?.room.code;
+    setOnlineBusy(true);
+    try {
+      if (code) await leaveOnlineRoom(code);
+    } finally {
+      clearRoomCodeFromUrl();
+      setOnlineSnapshot(null);
+      setOnlineOpen(false);
+      setOnlineError(null);
+      setOnlineBusy(false);
+    }
+  };
+
+  const handleOnlineAction = useCallback(
+    async (payload: OnlineActionPayload) => {
+      if (!onlineSnapshot) return;
+      setOnlineBusy(true);
+      try {
+        const snap = await sendOnlineAction(
+          onlineSnapshot.room.code,
+          onlineSnapshot.room.version,
+          payload,
+        );
+        setOnlineSnapshot(snap);
+      } catch (err) {
+        setOnlineError(err instanceof Error ? err.message : 'Erro ao enviar jogada.');
+      } finally {
+        setOnlineBusy(false);
+      }
+    },
+    [onlineSnapshot],
+  );
+
+  const handleOnlineBotStep = useCallback(async () => {
+    if (!onlineSnapshot) return;
+    setOnlineBusy(true);
+    try {
+      const snap = await sendOnlineBotStep(
+        onlineSnapshot.room.code,
+        onlineSnapshot.room.version,
+      );
+      setOnlineSnapshot(snap);
+    } catch {
+      // transient conflict resolved by broadcast / poll
+    } finally {
+      setOnlineBusy(false);
+    }
+  }, [onlineSnapshot]);
+
+  const handleReplaceOnlineSeatWithBot = useCallback(
+    async (seatIndex: number) => {
+      if (!onlineSnapshot) return;
+      setOnlineBusy(true);
+      try {
+        const snap = await replaceSeatWithBot(onlineSnapshot.room.code, seatIndex);
+        setOnlineSnapshot(snap);
+      } catch (err) {
+        setOnlineError(err instanceof Error ? err.message : 'Erro ao substituir por bot.');
+      } finally {
+        setOnlineBusy(false);
+      }
+    },
+    [onlineSnapshot],
+  );
+
   const soundActive = musicEnabled || !muted;
+
+  const onlineBridge: OnlineGameBridge | undefined =
+    onlineSnapshot && onlineSnapshot.mySeatIndex !== null && onlineSnapshot.gameView
+      ? {
+          roomCode: onlineSnapshot.room.code,
+          seatIndex: onlineSnapshot.mySeatIndex,
+          isHost: onlineSnapshot.isHost,
+          version: onlineSnapshot.room.version,
+          busy: onlineBusy,
+          onAction: handleOnlineAction,
+          onBotStep: handleOnlineBotStep,
+          onReplaceWithBot: handleReplaceOnlineSeatWithBot,
+          onLeaveRoom: handleLeaveOnlineRoom,
+        }
+      : undefined;
 
   return (
     <>
-      {gameState ? (
+      {onlineBridge && onlineSnapshot?.gameView ? (
+        <GameTable
+          initialState={onlineSnapshot.gameView}
+          tableTheme={tableTheme}
+          soundActive={soundActive}
+          externalModalOpen={learnOpen || audioOpen || statsOpen}
+          achievementToast={achievementToast}
+          onlineMode={onlineBridge}
+          onRoundCompleted={handleRoundCompleted}
+          onMatchCompleted={handleMatchCompleted}
+          onOpenAudio={() => setAudioOpen(true)}
+          onOpenLearn={() => setLearnOpen(true)}
+          onRestart={() => void handleLeaveOnlineRoom()}
+          onReturnHome={() => void handleLeaveOnlineRoom()}
+        />
+      ) : onlineOpen ? (
+        <OnlineLobby
+          config={config}
+          initialRoomCode={initialUrlRoomCode}
+          snapshot={onlineSnapshot}
+          busy={onlineBusy}
+          error={onlineError}
+          onCreateRoom={handleCreateOnlineRoom}
+          onJoinRoom={handleJoinOnlineRoom}
+          onStartGame={handleStartOnlineMatch}
+          onLeaveRoom={handleLeaveOnlineRoom}
+          onBackHome={handleBackFromOnline}
+        />
+      ) : gameState ? (
         <GameTable
           initialState={gameState}
           tableTheme={tableTheme}
@@ -332,6 +584,7 @@ export function App() {
           tableTheme={tableTheme}
           musicEnabled={musicEnabled}
           savedGame={savedGame}
+          onlineEnabled={onlineEnabled}
           unlockedCount={stats.unlockedAchievements.length}
           totalAchievements={ACHIEVEMENTS.length}
           onOpenAudio={() => setAudioOpen(true)}
@@ -340,6 +593,7 @@ export function App() {
           onConfigChange={handleConfigChange}
           onStartGame={handleStartGame}
           onResumeGame={handleResumeGame}
+          onOpenOnline={handleOpenOnline}
           onOpenLearn={() => setLearnOpen(true)}
         />
       )}

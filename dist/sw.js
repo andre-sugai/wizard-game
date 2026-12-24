@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wizard-16bit-v1.6.1';
+const CACHE_NAME = 'wizard-16bit-v1.7.0';
 const PRECACHE_URLS = [
   '/',
   '/index.html',

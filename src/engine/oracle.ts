@@ -13,11 +13,14 @@ export interface OracleAdvice {
 const DETERMINISTIC_RNG = () => 0.5;
 
 /**
- * Generates deterministic, Arquimago-level strategy guidance for the human player.
+ * Generates deterministic, Arquimago-level strategy guidance for the local human player.
  */
-export function getOracleAdvice(state: GameState): OracleAdvice | null {
-  if (state.currentPlayerIndex !== 0) return null;
-  const human = state.players[0];
+export function getOracleAdvice(
+  state: GameState,
+  playerIndex: number = 0,
+): OracleAdvice | null {
+  if (state.currentPlayerIndex !== playerIndex) return null;
+  const human = state.players[playerIndex];
   if (!human || !human.isHuman) return null;
 
   const archmageState: GameState = {
@@ -39,7 +42,7 @@ export function getOracleAdvice(state: GameState): OracleAdvice | null {
   }
 
   if (state.phase === 'BIDDING') {
-    const bid = chooseAIBid(archmageState, 0, DETERMINISTIC_RNG);
+    const bid = chooseAIBid(archmageState, playerIndex, DETERMINISTIC_RNG);
     const wizards = human.hand.filter((c) => c.kind === 'wizard').length;
     const trumps = state.trumpSuit
       ? human.hand.filter((c) => c.kind === 'suit' && c.suit === state.trumpSuit).length
@@ -47,7 +50,7 @@ export function getOracleAdvice(state: GameState): OracleAdvice | null {
     const highCards = human.hand.filter(
       (c) => c.kind === 'suit' && c.value >= 11 && c.suit !== state.trumpSuit,
     ).length;
-    const forbidden = getForbiddenBid(state, 0);
+    const forbidden = getForbiddenBid(state, playerIndex);
 
     const parts: string[] = [];
     if (wizards > 0) parts.push(`${wizards} ${wizards === 1 ? 'Mago' : 'Magos'}`);
@@ -70,7 +73,7 @@ export function getOracleAdvice(state: GameState): OracleAdvice | null {
   }
 
   if (state.phase === 'PLAYING') {
-    const card = chooseAICard(archmageState, 0, DETERMINISTIC_RNG);
+    const card = chooseAICard(archmageState, playerIndex, DETERMINISTIC_RNG);
     const tricksNeeded = (human.bid ?? 0) - human.tricksWon;
     const cardName = getCardDisplayName(card);
     const ledSuit = getLedSuit(state.currentTrick);
@@ -83,11 +86,14 @@ export function getOracleAdvice(state: GameState): OracleAdvice | null {
           : 'Sua aposta já está segura; abra com a carta mais fraca para evitar sobras.';
     } else {
       const winsNow =
-        evaluateTrickWinner([...state.currentTrick, { playerIndex: 0, card }], state.trumpSuit) === 0;
+        evaluateTrickWinner(
+          [...state.currentTrick, { playerIndex, card }],
+          state.trumpSuit,
+        ) === playerIndex;
       if (tricksNeeded > 0 && winsNow) {
         reason = `Ajuda a buscar sua aposta (${tricksNeeded === 1 ? 'falta 1' : `faltam ${tricksNeeded}`}) assumindo a liderança da vaza.`;
       } else if (tricksNeeded > 0 && !winsNow) {
-        reason = `Não vence agora; economiza cartas fortes para as próximas vazas.`;
+        reason = 'Não vence agora; economiza cartas fortes para as próximas vazas.';
       } else if (tricksNeeded <= 0 && !winsNow) {
         reason =
           card.kind === 'jester'

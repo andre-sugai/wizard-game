@@ -112,4 +112,33 @@ describe('Oracle strategy hint engine', () => {
     expect(advice?.recommendedCardId).toBeDefined();
     expect(legalIds.has(advice!.recommendedCardId!)).toBe(true);
   });
+
+  it('supports multiplayer seat indexes other than 0', () => {
+    const config: GameConfig = {
+      playerCount: 4,
+      difficulty: 'mago',
+      forbidEvenBids: false,
+      quickMode: true,
+      playerName: 'Merlin',
+    };
+    let state = createInitialGame(config, seededRng(9));
+    state = {
+      ...state,
+      phase: 'CHOOSE_TRUMP',
+      dealerIndex: 2,
+      currentPlayerIndex: 2,
+      players: state.players.map((p, idx) =>
+        idx === 2
+          ? {
+              ...p,
+              isHuman: true,
+              hand: [suitCard('yellow', 13), suitCard('yellow', 10), suitCard('blue', 3)],
+            }
+          : p,
+      ),
+    };
+    expect(getOracleAdvice(state, 0)).toBeNull();
+    const advice = getOracleAdvice(state, 2);
+    expect(advice?.recommendedSuit).toBe('yellow');
+  });
 });

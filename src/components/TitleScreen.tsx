@@ -13,6 +13,7 @@ interface TitleScreenProps {
   tableTheme: TableTheme;
   musicEnabled: boolean;
   savedGame: SavedGameSnapshot | null;
+  onlineEnabled: boolean;
   unlockedCount: number;
   totalAchievements: number;
   onOpenAudio: () => void;
@@ -21,6 +22,7 @@ interface TitleScreenProps {
   onConfigChange: (next: GameConfig) => void;
   onStartGame: () => void;
   onResumeGame: () => void;
+  onOpenOnline: () => void;
   onOpenLearn: () => void;
 }
 
@@ -36,6 +38,7 @@ export function TitleScreen({
   tableTheme,
   musicEnabled,
   savedGame,
+  onlineEnabled,
   unlockedCount,
   totalAchievements,
   onOpenAudio,
@@ -44,6 +47,7 @@ export function TitleScreen({
   onConfigChange,
   onStartGame,
   onResumeGame,
+  onOpenOnline,
   onOpenLearn,
 }: TitleScreenProps) {
   const maxRounds = getMaxRounds(config.playerCount, config.quickMode);
@@ -253,6 +257,19 @@ export function TitleScreen({
           >
             {savedGame ? 'Nova Partida contra o Computador' : 'Jogar contra o Computador'}
           </button>
+
+          {onlineEnabled && (
+            <button
+              type="button"
+              className="px-btn px-btn--secondary px-btn--full"
+              onClick={() => {
+                playClick();
+                onOpenOnline();
+              }}
+            >
+              Jogar Online (Sala / Link)
+            </button>
+          )}
 
           <div className="title-utility-row">
             <TooltipButton
