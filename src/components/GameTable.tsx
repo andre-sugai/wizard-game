@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BOT_PERSONALITY_INFO,
   Card,
@@ -84,6 +84,28 @@ const NEW_YEAR_STARS = [
   { left: '91%', top: '64%', delay: '-2.5s', color: '#ff9ae8' },
   { left: '6%', top: '52%', delay: '-1.9s', color: '#fff3b8' },
   { left: '94%', top: '14%', delay: '-0.4s', color: '#78d2ff' },
+] as const;
+
+const NEW_YEAR_FIREWORKS = [
+  { left: '14%', top: '22%', duration: '7.5s', delay: '0.8s', primary: '#ffe27a', secondary: '#fff8cc' },
+  { left: '84%', top: '20%', duration: '8.8s', delay: '3.4s', primary: '#6ce0ff', secondary: '#e0fbff' },
+  { left: '12%', top: '66%', duration: '10.2s', delay: '6.1s', primary: '#ff7ad9', secondary: '#ffe27a' },
+  { left: '86%', top: '58%', duration: '9.4s', delay: '4.9s', primary: '#74f29e', secondary: '#ffe27a' },
+] as const;
+
+const FIREWORK_SPARKS = [
+  { dx: 0, dy: -28, inner: false },
+  { dx: 20, dy: -20, inner: false },
+  { dx: 28, dy: 0, inner: false },
+  { dx: 20, dy: 20, inner: false },
+  { dx: 0, dy: 28, inner: false },
+  { dx: -20, dy: 20, inner: false },
+  { dx: -28, dy: 0, inner: false },
+  { dx: -20, dy: -20, inner: false },
+  { dx: 10, dy: -10, inner: true },
+  { dx: 10, dy: 10, inner: true },
+  { dx: -10, dy: 10, inner: true },
+  { dx: -10, dy: -10, inner: true },
 ] as const;
 
 interface GameTableProps {
@@ -872,6 +894,11 @@ export function GameTable({
                 <div className="seat-card__top">
                   <div className="seat-avatar">
                     <PixelSprite sprite={avatar} />
+                    {tableTheme === 'christmas' && (
+                      <span className="santa-hat" aria-hidden="true">
+                        <PixelSprite sprite={UI_ICON_SPRITES.santaHat} />
+                      </span>
+                    )}
                     {isDealer && (
                       <span className="dealer-coin" title="Carteador">
                         D
@@ -980,6 +1007,37 @@ export function GameTable({
                     animationDelay: star.delay,
                   }}
                 />
+              ))}
+              {NEW_YEAR_FIREWORKS.map((fw, fwIdx) => (
+                <div
+                  key={fwIdx}
+                  className="ny-firework"
+                  style={{ left: fw.left, top: fw.top }}
+                >
+                  <span
+                    className="ny-firework__core"
+                    style={{
+                      backgroundColor: fw.secondary,
+                      animationDuration: fw.duration,
+                      animationDelay: fw.delay,
+                    }}
+                  />
+                  {FIREWORK_SPARKS.map((spark, sIdx) => (
+                    <span
+                      key={sIdx}
+                      className={`ny-firework__spark ${spark.inner ? 'is-inner' : ''}`}
+                      style={
+                        {
+                          '--dx': `${spark.dx}px`,
+                          '--dy': `${spark.dy}px`,
+                          backgroundColor: spark.inner ? fw.secondary : fw.primary,
+                          animationDuration: fw.duration,
+                          animationDelay: fw.delay,
+                        } as CSSProperties
+                      }
+                    />
+                  ))}
+                </div>
               ))}
             </div>
           )}
@@ -1152,6 +1210,11 @@ export function GameTable({
             <div className="human-bar__left">
               <div className="seat-avatar" style={{ width: 28, height: 28 }}>
                 <PixelSprite sprite={AVATAR_SPRITES[human.avatarId] ?? AVATAR_SPRITES.hero} />
+                {tableTheme === 'christmas' && (
+                  <span className="santa-hat" aria-hidden="true">
+                    <PixelSprite sprite={UI_ICON_SPRITES.santaHat} />
+                  </span>
+                )}
                 {state.dealerIndex === localPlayerIndex && (
                   <span className="dealer-coin" title="Você é o carteador">
                     D
@@ -1408,6 +1471,11 @@ export function GameTable({
                           <div className="round-player-cell">
                             <div className="seat-avatar" style={{ width: 26, height: 26 }}>
                               <PixelSprite sprite={AVATAR_SPRITES[p.avatarId] ?? AVATAR_SPRITES['bot-aldric']} />
+                              {tableTheme === 'christmas' && (
+                                <span className="santa-hat" aria-hidden="true">
+                                  <PixelSprite sprite={UI_ICON_SPRITES.santaHat} />
+                                </span>
+                              )}
                             </div>
                             <div className="round-player-info">
                               <strong>

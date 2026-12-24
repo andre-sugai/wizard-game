@@ -954,6 +954,95 @@
   .ny2027-star {
     animation: none;
   }
+
+  .ny-firework__core,
+  .ny-firework__spark {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* 16-bit periodic firework bursts (Ano Novo 2027) */
+.ny-firework {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.ny-firework__core {
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  width: 6px;
+  height: 6px;
+  border: 1px solid #080c1f;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: px-firework-core linear infinite;
+}
+
+.ny-firework__spark {
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  width: 4px;
+  height: 4px;
+  border: 1px solid rgba(8, 12, 31, 0.75);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: px-firework-spark linear infinite;
+}
+
+.ny-firework__spark.is-inner {
+  width: 3px;
+  height: 3px;
+  border: none;
+}
+
+@keyframes px-firework-core {
+  0% {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  2% {
+    transform: scale(1.3);
+    opacity: 1;
+  }
+  8% {
+    transform: scale(0.8);
+    opacity: 0.75;
+  }
+  14%,
+  100% {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+}
+
+@keyframes px-firework-spark {
+  0%,
+  1.5% {
+    transform: translate3d(0, 0, 0) scale(0.5);
+    opacity: 0;
+  }
+  4% {
+    transform: translate3d(calc(var(--dx) * 0.45), calc(var(--dy) * 0.45), 0) scale(1);
+    opacity: 1;
+  }
+  11% {
+    transform: translate3d(var(--dx), calc(var(--dy) + 4px), 0) scale(1);
+    opacity: 0.92;
+  }
+  20% {
+    transform: translate3d(calc(var(--dx) * 1.15), calc(var(--dy) + 16px), 0) scale(0.65);
+    opacity: 0.25;
+  }
+  22%,
+  100% {
+    transform: translate3d(calc(var(--dx) * 1.15), calc(var(--dy) + 16px), 0) scale(0.4);
+    opacity: 0;
+  }
 }
 
 .game-frame {
@@ -1148,6 +1237,16 @@
 .seat-card .seat-avatar {
   width: clamp(38px, 6vw, 54px);
   height: clamp(38px, 6vw, 54px);
+}
+
+.santa-hat {
+  position: absolute;
+  top: -32%;
+  left: -6%;
+  width: 112%;
+  height: 70%;
+  pointer-events: none;
+  z-index: 3;
 }
 
 .dealer-coin {

@@ -7,6 +7,12 @@ e este projeto adere ao [Semantic Versioning 2.0.0](https://semver.org/lang/pt-B
 
 ## [Não lançado]
 
+## [1.12.0] - 2026-12-24
+
+### Adicionado
+- **Gorro de Papai Noel nos avatares (Natal):** novo sprite pixel-art 16-bit (`santaHat`) exibido automaticamente sobre todos os avatares (adversários, jogador local e resumo da rodada) quando a mesa de **Natal** está ativa.
+- **Fogos de artifício 16-bit (Ano Novo 2027):** explosões radiais periódicas em pixel-art (GPU-only, 12 faíscas + núcleo, respeitando `prefers-reduced-motion`) espalhadas pelas bordas da mesa **Ano Novo 2027**.
+
 ## [1.11.0] - 2026-12-24
 
 ### Adicionado

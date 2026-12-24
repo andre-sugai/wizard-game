@@ -981,6 +981,28 @@ const UI_ICON_DEFS: Record<string, { grid: string[]; palette: Record<string, str
     ],
     palette: { O: '#12121e', H: '#fff8df', L: '#f4e8c1', D: '#d8c593', P: '#243054' },
   },
+  santaHat: {
+    grid: [
+      '.....OOOOOO.....',
+      '....ORLLLLRO....',
+      '...ORLRRRRRRO...',
+      '..ORRRRRRRDDRO..',
+      '..ORRRRRRDDROOO.',
+      '.OORRRRRRDDOOWWO',
+      '.OWWWWWWWWWWOWWO',
+      'OWWWWWWWWWWWOOOO',
+      '.OSSSSSSSSSO....',
+      '..OOOOOOOOO.....',
+    ],
+    palette: {
+      O: '#14111c',
+      R: '#d92638',
+      L: '#ff6b78',
+      D: '#8c1220',
+      W: '#ffffff',
+      S: '#d8e3f2',
+    },
+  },
 };
 
 export const UI_ICON_SPRITES: Record<string, SpriteData> = Object.fromEntries(
