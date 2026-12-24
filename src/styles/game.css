@@ -1115,6 +1115,90 @@
   border-bottom: 5px solid #0a0d17;
 }
 
+.bot-bubble.is-human-emote {
+  background-color: #1c2852;
+  color: var(--gold-light);
+  border-color: var(--gold);
+}
+
+.bot-bubble.is-human-emote::before {
+  border-bottom-color: var(--gold);
+}
+
+.emote-dock {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.45rem;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.35rem;
+}
+
+.emote-trigger-btn {
+  background-color: rgba(22, 32, 61, 0.92);
+  border-color: var(--gold-dark);
+}
+
+.emote-tray {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, auto));
+  gap: 0.3rem;
+  padding: 0.4rem;
+  background-color: #131a30;
+  border: 2px solid var(--gold);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.6);
+  animation: px-banner-pop 150ms var(--ease-out) both;
+}
+
+.emote-chip {
+  padding: 0.28rem 0.5rem;
+  min-block-size: 32px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  background-color: #202d54;
+  border: 2px solid #0a0d17;
+  color: var(--text-primary);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.emote-chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .emote-chip:not(:disabled):hover {
+    background-color: #2b3f75;
+    border-color: var(--gold);
+  }
+}
+
+.emote-chip:not(:disabled):active {
+  transform: scale(0.96);
+}
+
+.self-emote-bubble {
+  padding: 0.22rem 0.55rem;
+  background-color: #1c2852;
+  color: var(--gold-light);
+  border: 2px solid var(--gold);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.55);
+  font-size: 0.88rem;
+  font-weight: 700;
+  white-space: nowrap;
+  animation: px-bubble-pop 200ms var(--ease-out) backwards;
+}
+
+.rematch-wait-note {
+  margin-top: 0.5rem;
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--gold-light);
+}
+
 .achievement-toast {
   display: inline-flex;
   align-items: center;
@@ -2564,6 +2648,10 @@
   padding: 0.75rem;
   background-color: #12182b;
   border: 2px solid #0a0d17;
+}
+
+.lobby-card--highlight {
+  border-color: var(--gold);
 }
 
 .lobby-join-row {

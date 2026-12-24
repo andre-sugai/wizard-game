@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { GameConfig } from '../engine/types';
-import { AVATAR_SPRITES, UI_ICON_SPRITES } from '../art/pixelSprites';
+import { AVATAR_SPRITES, PLAYER_AVATARS } from '../art/pixelSprites';
 import { playClick } from '../audio/sfx';
 import { buildRoomInviteUrl } from '../multiplayer/roomApi';
 import { OnlineRoomSnapshot } from '../multiplayer/types';
@@ -13,6 +13,7 @@ interface OnlineLobbyProps {
   snapshot: OnlineRoomSnapshot | null;
   busy: boolean;
   error: string | null;
+  onConfigChange: (next: GameConfig) => void;
   onCreateRoom: () => Promise<void>;
   onJoinRoom: (code: string) => Promise<void>;
   onStartGame: (fillWithBots: boolean) => Promise<void>;
@@ -26,6 +27,7 @@ export function OnlineLobby({
   snapshot,
   busy,
   error,
+  onConfigChange,
   onCreateRoom,
   onJoinRoom,
   onStartGame,
@@ -202,11 +204,130 @@ export function OnlineLobby({
     );
   }
 
+  const isInviteFlow = Boolean(initialRoomCode);
+  const selectedAvatar = config.playerAvatarId || 'hero';
+
+  const profileCard = (
+    <div className="lobby-card">
+      <label htmlFor="online-player-name-input" className="config-label">
+        Seu nome e avatar
+      </label>
+      <input
+        id="online-player-name-input"
+        type="text"
+        className="px-input"
+        value={config.playerName}
+        onChange={(e) => onConfigChange({ ...config, playerName: e.target.value })}
+        placeholder="Ex: Merlin"
+        maxLength={16}
+        autoComplete="nickname"
+        enterKeyHint="done"
+        autoFocus={isInviteFlow && config.playerName.trim() === ''}
+      />
+      <div className="avatar-picker" role="radiogroup" aria-label="Escolher avatar para a sala">
+        {PLAYER_AVATARS.map((av) => {
+          const active = selectedAvatar === av.id;
+          return (
+            <label
+              key={av.id}
+              className={`avatar-option ${active ? 'is-active' : ''}`}
+              title={av.label}
+            >
+              <input
+                type="radio"
+                name="onlinePlayerAvatar"
+                value={av.id}
+                checked={active}
+                onChange={() => {
+                  playClick();
+                  onConfigChange({ ...config, playerAvatarId: av.id });
+                }}
+                aria-label={av.label}
+              />
+              <span className="avatar-option__sprite">
+                <PixelSprite sprite={AVATAR_SPRITES[av.id] ?? AVATAR_SPRITES.hero} />
+              </span>
+            </label>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  const createCard = (
+    <div className="lobby-card">
+      <strong>{isInviteFlow ? 'Ou criar uma nova sala' : 'Criar nova sala'}</strong>
+      <span className="switch-row__sub">
+        {config.playerCount} jogadores · {config.quickMode ? 'Rápida (5 rod.)' : 'Clássica'} · Nível dos bots: {config.difficulty}
+        {config.forbidEvenBids ? ' · Torneio' : ''}
+      </span>
+      <button
+        type="button"
+        className={`px-btn ${isInviteFlow ? 'px-btn--secondary' : 'px-btn--primary'} px-btn--full`}
+        disabled={busy}
+        onClick={() => {
+          playClick();
+          void onCreateRoom();
+        }}
+      >
+        {busy ? 'Criando sala...' : 'Criar Sala'}
+      </button>
+    </div>
+  );
+
+  const joinCard = (
+    <form
+      className={`lobby-card ${isInviteFlow ? 'lobby-card--highlight' : ''}`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (joinCode.trim().length < 4 || busy) return;
+        playClick();
+        void onJoinRoom(joinCode);
+      }}
+    >
+      <label htmlFor="room-code-input" className="config-label">
+        {isInviteFlow ? `Entrar na sala ${joinCode || ''}`.trim() : 'Entrar com código da sala'}
+      </label>
+      <div className="lobby-join-row">
+        <input
+          id="room-code-input"
+          type="text"
+          className="px-input lobby-code-input"
+          value={joinCode}
+          onChange={(e) =>
+            setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8))
+          }
+          placeholder="EX: M4GO"
+          maxLength={8}
+          autoComplete="off"
+        />
+        {!isInviteFlow && (
+          <button
+            type="submit"
+            className="px-btn px-btn--secondary"
+            disabled={busy || joinCode.trim().length < 4}
+          >
+            Entrar
+          </button>
+        )}
+      </div>
+      {isInviteFlow && (
+        <button
+          type="submit"
+          className="px-btn px-btn--primary px-btn--full"
+          disabled={busy || joinCode.trim().length < 4}
+        >
+          {busy ? 'Entrando...' : `Entrar na sala ${joinCode || ''}`.trim()}
+        </button>
+      )}
+    </form>
+  );
+
   return (
     <main className="title-screen">
-      <section className="title-panel online-lobby" aria-label="Jogar Online">
+      <section className="title-panel online-lobby" aria-label={isInviteFlow ? 'Convite da Sala' : 'Jogar Online'}>
         <div className="online-lobby__header">
-          <h1 className="pixel-dialog__title">Jogar Online</h1>
+          <h1 className="pixel-dialog__title">{isInviteFlow ? 'Convite da Sala' : 'Jogar Online'}</h1>
           <button
             type="button"
             className="px-btn px-btn--sm"
@@ -221,75 +342,29 @@ export function OnlineLobby({
         </div>
 
         <p className="online-lobby__desc">
-          Crie uma sala e envie o link para seus amigos jogarem cada um do seu celular ou PC com mãos privadas em tempo real.
+          {isInviteFlow
+            ? 'Escolha como quer aparecer na mesa antes de entrar na partida com seus amigos.'
+            : 'Crie uma sala e envie o link para seus amigos jogarem cada um do seu celular ou PC com mãos privadas em tempo real.'}
         </p>
 
-        <div className="lobby-card">
-          <strong>Criar nova sala</strong>
-          <span className="switch-row__sub">
-            {config.playerCount} jogadores · {config.quickMode ? 'Rápida (5 rod.)' : 'Clássica'} · Nível dos bots: {config.difficulty}
-            {config.forbidEvenBids ? ' · Torneio' : ''}
-          </span>
-          <button
-            type="button"
-            className="px-btn px-btn--primary px-btn--full"
-            disabled={busy}
-            onClick={() => {
-              playClick();
-              void onCreateRoom();
-            }}
-          >
-            {busy ? 'Criando sala...' : 'Criar Sala'}
-          </button>
-        </div>
-
-        <form
-          className="lobby-card"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (joinCode.trim().length < 4 || busy) return;
-            playClick();
-            void onJoinRoom(joinCode);
-          }}
-        >
-          <label htmlFor="room-code-input" className="config-label">
-            Entrar com código da sala
-          </label>
-          <div className="lobby-join-row">
-            <input
-              id="room-code-input"
-              type="text"
-              className="px-input lobby-code-input"
-              value={joinCode}
-              onChange={(e) =>
-                setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8))
-              }
-              placeholder="EX: M4GO"
-              maxLength={8}
-              autoComplete="off"
-            />
-            <button
-              type="submit"
-              className="px-btn px-btn--secondary"
-              disabled={busy || joinCode.trim().length < 4}
-            >
-              Entrar
-            </button>
-          </div>
-        </form>
+        {profileCard}
+        {isInviteFlow ? (
+          <>
+            {joinCard}
+            {createCard}
+          </>
+        ) : (
+          <>
+            {createCard}
+            {joinCard}
+          </>
+        )}
 
         {error && (
           <div className="hint-bar" role="alert">
             {error}
           </div>
         )}
-
-        <div className="online-lobby__hint">
-          <span style={{ width: 16, height: 16, display: 'inline-block', flexShrink: 0 }}>
-            <PixelSprite sprite={UI_ICON_SPRITES.star} />
-          </span>
-          <span>Seu nome e avatar atuais ({config.playerName.trim() || 'Você'}) serão usados na sala.</span>
-        </div>
       </section>
     </main>
   );

@@ -964,6 +964,23 @@ const UI_ICON_DEFS: Record<string, { grid: string[]; palette: Record<string, str
     ],
     palette: { O: '#24140a', R: '#c92a35', B: '#2b6cd4', G: '#d99a16', H: '#fff1a6', D: '#8a5908' },
   },
+  chat: {
+    grid: [
+      '.OOOOOOOOO..',
+      'OHHHHHHHHHO.',
+      'OHLLLLLLLHO.',
+      'OHLPLPLPLHO.',
+      'OHLLLLLLLHO.',
+      'OHDDDDDDDHO.',
+      '.OOODDOOOO..',
+      '...ODDO.....',
+      '..ODDO......',
+      '..OOO.......',
+      '............',
+      '............',
+    ],
+    palette: { O: '#12121e', H: '#fff8df', L: '#f4e8c1', D: '#d8c593', P: '#243054' },
+  },
 };
 
 export const UI_ICON_SPRITES: Record<string, SpriteData> = Object.fromEntries(

@@ -1,4 +1,5 @@
 import { GameConfig } from '../engine/types';
+import { OnlineEmoteEvent, OnlineEmoteId, parseOnlineEmotePayload } from './emotes';
 import { getSupabaseClient } from './supabaseClient';
 import { OnlineActionPayload, OnlineRoomSnapshot } from './types';
 
@@ -161,6 +162,13 @@ export async function startOnlineGame(
   });
 }
 
+export async function rematchOnlineGame(code: string): Promise<OnlineRoomSnapshot> {
+  return invokeRoomFunction<OnlineRoomSnapshot>({
+    op: 'rematch',
+    code: code.trim().toUpperCase(),
+  });
+}
+
 export async function replaceSeatWithBot(
   code: string,
   seatIndex: number,
@@ -196,22 +204,52 @@ export async function sendOnlineBotStep(
   });
 }
 
+export interface OnlineRoomSubscription {
+  sendEmote: (seatIndex: number, emoteId: OnlineEmoteId) => Promise<void>;
+  unsubscribe: () => void;
+}
+
 export function subscribeToOnlineRoom(
   code: string,
   onRoomUpdated: () => void,
-): () => void {
+  onEmote?: (emote: Omit<OnlineEmoteEvent, 'key'>) => void,
+): OnlineRoomSubscription {
   const client = getSupabaseClient();
-  if (!client) return () => {};
+  if (!client) {
+    return {
+      sendEmote: async () => {},
+      unsubscribe: () => {},
+    };
+  }
 
   const cleanCode = code.trim().toUpperCase();
   const channel = client
-    .channel(`wizard-room:${cleanCode}`)
+    .channel(`wizard-room:${cleanCode}`, {
+      config: { broadcast: { self: false } },
+    })
     .on('broadcast', { event: 'room_updated' }, () => {
       onRoomUpdated();
     })
+    .on('broadcast', { event: 'player_emote' }, (message: { payload?: unknown }) => {
+      const parsed = parseOnlineEmotePayload(message.payload);
+      if (parsed) onEmote?.(parsed);
+    })
     .subscribe();
 
-  return () => {
-    void client.removeChannel(channel);
+  return {
+    sendEmote: async (seatIndex: number, emoteId: OnlineEmoteId) => {
+      try {
+        await channel.send({
+          type: 'broadcast',
+          event: 'player_emote',
+          payload: { seatIndex, emoteId, sentAt: Date.now() },
+        });
+      } catch {
+        // non-fatal broadcast error
+      }
+    },
+    unsubscribe: () => {
+      void client.removeChannel(channel);
+    },
   };
 }

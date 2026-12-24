@@ -7,6 +7,13 @@ e este projeto adere ao [Semantic Versioning 2.0.0](https://semver.org/lang/pt-B
 
 ## [Não lançado]
 
+## [1.9.0] - 2026-12-24
+
+### Adicionado
+- **Nome e avatar ao entrar por link / QR Code:** o lobby online agora exibe o seletor de nome e avatar antes de ocupar uma cadeira, priorizando o formulário *Convite da Sala* quando aberto via `?sala=XXXX`.
+- **Revanche na mesma sala:** nova operação `rematch` na Edge Function `wizard-room` e botão *Revanche* para o anfitrião no modal de Fim de Jogo, reiniciando a partida com os mesmos jogadores e zerando estado/estatísticas locais da rodada.
+- **Reações rápidas (Emotes 16-bit):** botão de chat no canto inferior direito da mesa online com 6 falas rápidas (*Boa!*, *Eita!*, *Cravei!*, *Mago?!*, *Haha!*, *Calma...*) transmitidas em tempo real via Supabase Realtime Broadcast, com balão estilizado e cooldown anti-spam.
+
 ## [1.8.0] - 2026-12-24
 
 ### Adicionado

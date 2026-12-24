@@ -49,6 +49,7 @@ import {
   joinOnlineRoom,
   leaveOnlineRoom,
   readRoomCodeFromUrl,
+  rematchOnlineGame,
   replaceSeatWithBot,
   saveStoredOnlineRoomCode,
   sendOnlineAction,
@@ -56,6 +57,7 @@ import {
   startOnlineGame,
   subscribeToOnlineRoom,
 } from './multiplayer/roomApi';
+import { OnlineEmoteEvent, OnlineEmoteId } from './multiplayer/emotes';
 import {
   OnlineActionPayload,
   OnlineGameBridge,
@@ -129,8 +131,11 @@ export function App() {
   const [onlineSnapshot, setOnlineSnapshot] = useState<OnlineRoomSnapshot | null>(null);
   const [onlineBusy, setOnlineBusy] = useState(false);
   const [onlineError, setOnlineError] = useState<string | null>(null);
+  const [incomingEmote, setIncomingEmote] = useState<OnlineEmoteEvent | null>(null);
 
   const toastTimerRef = useRef<number | null>(null);
+  const emoteKeyRef = useRef(0);
+  const sendEmoteRef = useRef<((seatIndex: number, emoteId: OnlineEmoteId) => Promise<void>) | null>(null);
 
   const enqueueAchievementToast = useCallback((unlocked: AchievementDef[]) => {
     if (unlocked.length === 0) return;
@@ -231,11 +236,16 @@ export function App() {
         });
     };
 
-    const unsubscribe = subscribeToOnlineRoom(activeOnlineCode, refresh);
+    const sub = subscribeToOnlineRoom(activeOnlineCode, refresh, (emote) => {
+      emoteKeyRef.current += 1;
+      setIncomingEmote({ ...emote, key: emoteKeyRef.current });
+    });
+    sendEmoteRef.current = sub.sendEmote;
     const pollId = window.setInterval(refresh, 3500);
     return () => {
       active = false;
-      unsubscribe();
+      sendEmoteRef.current = null;
+      sub.unsubscribe();
       window.clearInterval(pollId);
     };
   }, [activeOnlineCode]);
@@ -458,11 +468,34 @@ export function App() {
     } finally {
       clearRoomCodeFromUrl();
       setOnlineSnapshot(null);
+      setIncomingEmote(null);
       setOnlineOpen(false);
       setOnlineError(null);
       setOnlineBusy(false);
     }
   };
+
+  const handleRematchOnlineRoom = useCallback(async () => {
+    if (!onlineSnapshot) return;
+    setOnlineBusy(true);
+    setOnlineError(null);
+    try {
+      const snap = await rematchOnlineGame(onlineSnapshot.room.code);
+      setOnlineSnapshot(snap);
+    } catch (err) {
+      setOnlineError(err instanceof Error ? err.message : 'Não foi possível iniciar a revanche.');
+    } finally {
+      setOnlineBusy(false);
+    }
+  }, [onlineSnapshot]);
+
+  const handleSendOnlineEmote = useCallback(
+    async (emoteId: OnlineEmoteId) => {
+      if (!onlineSnapshot || onlineSnapshot.mySeatIndex === null) return;
+      await sendEmoteRef.current?.(onlineSnapshot.mySeatIndex, emoteId);
+    },
+    [onlineSnapshot],
+  );
 
   const handleOnlineAction = useCallback(
     async (payload: OnlineActionPayload) => {
@@ -526,9 +559,12 @@ export function App() {
           isHost: onlineSnapshot.isHost,
           version: onlineSnapshot.room.version,
           busy: onlineBusy,
+          incomingEmote,
           onAction: handleOnlineAction,
           onBotStep: handleOnlineBotStep,
           onReplaceWithBot: handleReplaceOnlineSeatWithBot,
+          onRematch: handleRematchOnlineRoom,
+          onSendEmote: handleSendOnlineEmote,
           onLeaveRoom: handleLeaveOnlineRoom,
         }
       : undefined;
@@ -557,6 +593,7 @@ export function App() {
           snapshot={onlineSnapshot}
           busy={onlineBusy}
           error={onlineError}
+          onConfigChange={handleConfigChange}
           onCreateRoom={handleCreateOnlineRoom}
           onJoinRoom={handleJoinOnlineRoom}
           onStartGame={handleStartOnlineMatch}

@@ -26,7 +26,12 @@ import { BotReaction, pickBotCardReaction, pickBotTrickReaction } from '../engin
 import { OracleAdvice, getOracleAdvice } from '../engine/oracle';
 import { AchievementDef } from '../engine/stats';
 import { buildRoomInviteUrl } from '../multiplayer/roomApi';
+import { ONLINE_EMOTES, OnlineEmoteId } from '../multiplayer/emotes';
 import { OnlineGameBridge } from '../multiplayer/types';
+
+interface TableReaction extends BotReaction {
+  isHumanEmote?: boolean;
+}
 import { AVATAR_SPRITES, SUIT_ICON_SPRITES, UI_ICON_SPRITES } from '../art/pixelSprites';
 import {
   playCard as sfxCard,
@@ -95,7 +100,10 @@ export function GameTable({
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [hintMessage, setHintMessage] = useState<string | null>(null);
   const [oracleAdvice, setOracleAdvice] = useState<OracleAdvice | null>(null);
-  const [reaction, setReaction] = useState<BotReaction | null>(null);
+  const [reaction, setReaction] = useState<TableReaction | null>(null);
+  const [emotePickerOpen, setEmotePickerOpen] = useState(false);
+  const [emoteCooldown, setEmoteCooldown] = useState(false);
+  const [selfEmote, setSelfEmote] = useState<{ text: string; key: number } | null>(null);
   const [speedFast, setSpeedFast] = useState(false);
   const [scoreboardOpen, setScoreboardOpen] = useState(false);
   const [lastTrickOpen, setLastTrickOpen] = useState(false);
@@ -103,6 +111,9 @@ export function GameTable({
 
   const hintTimerRef = useRef<number | null>(null);
   const reactionTimerRef = useRef<number | null>(null);
+  const selfEmoteTimerRef = useRef<number | null>(null);
+  const emoteCooldownTimerRef = useRef<number | null>(null);
+  const lastEmoteKeyRef = useRef(0);
   const bidGridRef = useRef<HTMLDivElement | null>(null);
   const reactionKeyRef = useRef(0);
   const prevRoundRef = useRef<number>(initialState.round);
@@ -114,14 +125,20 @@ export function GameTable({
 
   const delayMs = speedFast ? 300 : 680;
 
-  // Reset internal state when a brand-new or resumed game starts
+  // Reset internal state when a brand-new, resumed, or rematched game starts
   useEffect(() => {
+    const isOnlineRematch =
+      Boolean(onlineMode) &&
+      prevPhaseRef.current === 'GAME_OVER' &&
+      initialState.phase !== 'GAME_OVER';
     setState(initialState);
-    if (!onlineMode) {
+    if (!onlineMode || isOnlineRematch) {
       setSelectedCardId(null);
       setHintMessage(null);
       setOracleAdvice(null);
       setReaction(null);
+      setEmotePickerOpen(false);
+      setSelfEmote(null);
       prevRoundRef.current = initialState.round;
       prevPhaseRef.current = initialState.phase;
       recordedRoundsRef.current = new Set(initialState.history.map((entry) => entry.round));
@@ -137,9 +154,9 @@ export function GameTable({
     }
   }, [state, onlineMode, onGameStateChange]);
 
-  const showReaction = (playerId: number, text: string) => {
+  const showReaction = (playerId: number, text: string, isHumanEmote = false) => {
     reactionKeyRef.current += 1;
-    setReaction({ playerId, text, key: reactionKeyRef.current });
+    setReaction({ playerId, text, key: reactionKeyRef.current, isHumanEmote });
     if (reactionTimerRef.current !== null) {
       window.clearTimeout(reactionTimerRef.current);
     }
@@ -147,6 +164,17 @@ export function GameTable({
       setReaction(null);
     }, 2200);
   };
+
+  // Display incoming emotes from other players in online mode
+  useEffect(() => {
+    const incoming = onlineMode?.incomingEmote;
+    if (!incoming || incoming.key === lastEmoteKeyRef.current) return;
+    lastEmoteKeyRef.current = incoming.key;
+    if (incoming.seatIndex !== localPlayerIndex) {
+      showReaction(incoming.seatIndex, incoming.text, true);
+      playClick();
+    }
+  }, [onlineMode?.incomingEmote, localPlayerIndex]);
 
   // Phase transition sound cues & stats recording
   useEffect(() => {
@@ -228,8 +256,37 @@ export function GameTable({
     return () => {
       if (hintTimerRef.current !== null) window.clearTimeout(hintTimerRef.current);
       if (reactionTimerRef.current !== null) window.clearTimeout(reactionTimerRef.current);
+      if (selfEmoteTimerRef.current !== null) window.clearTimeout(selfEmoteTimerRef.current);
+      if (emoteCooldownTimerRef.current !== null) window.clearTimeout(emoteCooldownTimerRef.current);
     };
   }, []);
+
+  const handleSendEmote = (emoteId: OnlineEmoteId) => {
+    if (!onlineMode || emoteCooldown) return;
+    const item = ONLINE_EMOTES.find((e) => e.id === emoteId);
+    if (!item) return;
+
+    playClick();
+    setEmotePickerOpen(false);
+    reactionKeyRef.current += 1;
+    setSelfEmote({ text: item.label, key: reactionKeyRef.current });
+    if (selfEmoteTimerRef.current !== null) {
+      window.clearTimeout(selfEmoteTimerRef.current);
+    }
+    selfEmoteTimerRef.current = window.setTimeout(() => {
+      setSelfEmote(null);
+    }, 2200);
+
+    setEmoteCooldown(true);
+    if (emoteCooldownTimerRef.current !== null) {
+      window.clearTimeout(emoteCooldownTimerRef.current);
+    }
+    emoteCooldownTimerRef.current = window.setTimeout(() => {
+      setEmoteCooldown(false);
+    }, 2000);
+
+    void onlineMode.onSendEmote(emoteId);
+  };
 
   const showHint = (message: string) => {
     setHintMessage(message);
@@ -463,6 +520,12 @@ export function GameTable({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
+
+      if (event.key === 'Escape' && emotePickerOpen) {
+        event.preventDefault();
+        setEmotePickerOpen(false);
+        return;
+      }
 
       const target = event.target as HTMLElement | null;
       const tag = target?.tagName;
@@ -793,7 +856,7 @@ export function GameTable({
           {reaction && (
             <div
               key={reaction.key}
-              className="bot-bubble"
+              className={`bot-bubble ${reaction.isHumanEmote ? 'is-human-emote' : ''}`}
               style={{ left: `${reactionAnchorPct}%` }}
             >
               {reaction.text}
@@ -920,6 +983,48 @@ export function GameTable({
                   ? 'Ver resultado da rodada'
                   : 'Ver resultado final'}
             </button>
+          )}
+
+          {onlineMode && (
+            <div className="emote-dock">
+              {selfEmote && (
+                <div key={selfEmote.key} className="self-emote-bubble" role="status">
+                  {selfEmote.text}
+                </div>
+              )}
+              {emotePickerOpen && (
+                <div className="emote-tray" role="menu" aria-label="Reações rápidas">
+                  {ONLINE_EMOTES.map((emote) => (
+                    <button
+                      key={emote.id}
+                      type="button"
+                      role="menuitem"
+                      className="emote-chip"
+                      disabled={emoteCooldown}
+                      onClick={() => handleSendEmote(emote.id)}
+                    >
+                      {emote.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <TooltipButton
+                type="button"
+                className="px-btn px-btn--icon px-btn--sm emote-trigger-btn"
+                aria-label="Reações rápidas"
+                aria-expanded={emotePickerOpen}
+                tooltip="Enviar reação rápida para a mesa"
+                tooltipPlacement="top-end"
+                onClick={() => {
+                  playClick();
+                  setEmotePickerOpen((open) => !open);
+                }}
+              >
+                <span style={{ width: 18, height: 18, display: 'block' }}>
+                  <PixelSprite sprite={UI_ICON_SPRITES.chat} />
+                </span>
+              </TooltipButton>
+            </div>
           )}
         </main>
 
@@ -1216,29 +1321,58 @@ export function GameTable({
         closedBy="none"
         showCloseButton={false}
         footer={
-          <>
-            <button
-              type="button"
-              className="px-btn"
-              onClick={() => {
-                playClick();
-                onReturnHome();
-              }}
-            >
-              Menu Principal
-            </button>
-            <button
-              type="button"
-              className="px-btn px-btn--primary"
-              autoFocus
-              onClick={() => {
-                playClick();
-                onRestart();
-              }}
-            >
-              Jogar Novamente
-            </button>
-          </>
+          onlineMode ? (
+            <>
+              <button
+                type="button"
+                className="px-btn"
+                onClick={() => {
+                  playClick();
+                  onReturnHome();
+                }}
+              >
+                Sair da Sala
+              </button>
+              {onlineMode.isHost && (
+                <button
+                  type="button"
+                  className="px-btn px-btn--primary"
+                  autoFocus
+                  disabled={onlineMode.busy}
+                  onClick={() => {
+                    playClick();
+                    void onlineMode.onRematch();
+                  }}
+                >
+                  {onlineMode.busy ? 'Reiniciando...' : 'Revanche'}
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="px-btn"
+                onClick={() => {
+                  playClick();
+                  onReturnHome();
+                }}
+              >
+                Menu Principal
+              </button>
+              <button
+                type="button"
+                className="px-btn px-btn--primary"
+                autoFocus
+                onClick={() => {
+                  playClick();
+                  onRestart();
+                }}
+              >
+                Jogar Novamente
+              </button>
+            </>
+          )
         }
       >
         {rankedPlayers.length > 0 && (
@@ -1277,6 +1411,9 @@ export function GameTable({
                 </div>
               ))}
             </div>
+            {onlineMode && !onlineMode.isHost && (
+              <p className="rematch-wait-note">Aguardando o anfitrião iniciar revanche...</p>
+            )}
           </>
         )}
       </PixelDialog>

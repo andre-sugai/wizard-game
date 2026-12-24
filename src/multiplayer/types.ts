@@ -1,4 +1,5 @@
 import { GameConfig, GameState, Suit } from '../engine/types';
+import { OnlineEmoteEvent, OnlineEmoteId } from './emotes';
 
 export interface OnlineRoomMeta {
   code: string;
@@ -36,8 +37,11 @@ export interface OnlineGameBridge {
   isHost: boolean;
   version: number;
   busy: boolean;
+  incomingEmote: OnlineEmoteEvent | null;
   onAction: (payload: OnlineActionPayload) => Promise<void>;
   onBotStep: () => Promise<void>;
   onReplaceWithBot: (seatIndex: number) => Promise<void>;
+  onRematch: () => Promise<void>;
+  onSendEmote: (emoteId: OnlineEmoteId) => Promise<void>;
   onLeaveRoom: () => Promise<void>;
 }

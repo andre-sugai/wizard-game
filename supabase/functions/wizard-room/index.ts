@@ -1096,6 +1096,55 @@ Deno.serve(async (req: Request) => {
       return jsonResponse(await buildSnapshot(supabase, updated as RoomRow, playerToken));
     }
 
+    if (op === 'rematch') {
+      if (room.host_token !== playerToken) {
+        return jsonResponse({ error: 'Apenas o anfitrião pode iniciar a revanche.' }, 403);
+      }
+      if (room.status === 'playing' && room.state?.phase !== 'GAME_OVER') {
+        return jsonResponse(await buildSnapshot(supabase, room, playerToken));
+      }
+
+      const { data: playersData } = await supabase
+        .from('room_players')
+        .select('*')
+        .eq('room_id', room.id)
+        .order('seat_index', { ascending: true });
+
+      const seats = (playersData ?? []) as RoomPlayerRow[];
+      if (seats.length < 3) {
+        return jsonResponse({ error: 'São necessários pelo menos 3 jogadores para a revanche.' }, 400);
+      }
+
+      const nextState = createMultiplayerGame(room.config, seats);
+      const nextVersion = room.version + 1;
+
+      const { data: updated } = await supabase
+        .from('rooms')
+        .update({
+          status: 'playing',
+          state: nextState,
+          version: nextVersion,
+          trick_ended_at: null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', room.id)
+        .eq('version', room.version)
+        .select('*')
+        .single();
+
+      if (!updated) {
+        const { data: latest } = await supabase
+          .from('rooms')
+          .select('*')
+          .eq('id', room.id)
+          .single();
+        return jsonResponse(await buildSnapshot(supabase, latest as RoomRow, playerToken));
+      }
+
+      await broadcastRoomUpdate(supabase, room.code, nextVersion);
+      return jsonResponse(await buildSnapshot(supabase, updated as RoomRow, playerToken));
+    }
+
     if (op === 'replace_with_bot') {
       if (room.host_token !== playerToken) {
         return jsonResponse({ error: 'Apenas o anfitrião pode assumir uma vaga com bot.' }, 403);
