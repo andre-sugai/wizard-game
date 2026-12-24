@@ -651,23 +651,6 @@ export function GameTable({
           </div>
 
           <div className="hud-group">
-            {onlineMode && (
-              <TooltipButton
-                type="button"
-                className="px-btn px-btn--sm hud-room-pill"
-                onClick={() => {
-                  playClick();
-                  const url = buildRoomInviteUrl(onlineMode.roomCode);
-                  void navigator.clipboard?.writeText(url).catch(() => {});
-                  setCopiedRoomToast(true);
-                  window.setTimeout(() => setCopiedRoomToast(false), 1800);
-                }}
-                tooltip="Copiar link de convite da sala"
-                tooltipPlacement="bottom-end"
-              >
-                {copiedRoomToast ? 'Copiado!' : `Sala ${onlineMode.roomCode}`}
-              </TooltipButton>
-            )}
             <TooltipButton
               type="button"
               className="px-btn px-btn--icon px-btn--sm"
@@ -956,6 +939,23 @@ export function GameTable({
                 <span className="human-bar__name">{human.name}</span>
                 <span className="human-bar__score">{human.score} pontos</span>
               </div>
+              {onlineMode && (
+                <TooltipButton
+                  type="button"
+                  className="px-btn px-btn--sm hud-room-pill"
+                  onClick={() => {
+                    playClick();
+                    const url = buildRoomInviteUrl(onlineMode.roomCode);
+                    void navigator.clipboard?.writeText(url).catch(() => {});
+                    setCopiedRoomToast(true);
+                    window.setTimeout(() => setCopiedRoomToast(false), 1800);
+                  }}
+                  tooltip="Copiar link de convite da sala"
+                  tooltipPlacement="top"
+                >
+                  {copiedRoomToast ? 'Copiado!' : `Sala ${onlineMode.roomCode}`}
+                </TooltipButton>
+              )}
             </div>
             <div className="human-bar__right">
               {isHumanTurn && (

@@ -902,6 +902,30 @@
     min-block-size: 34px;
     padding: 0.2rem;
   }
+
+  .human-bar {
+    gap: 0.3rem;
+  }
+
+  .human-bar__left {
+    gap: 0.32rem;
+  }
+
+  .human-bar__right {
+    gap: 0.3rem;
+  }
+
+  .hud-room-pill {
+    font-size: 0.44rem;
+    padding: 0.18rem 0.36rem;
+    min-block-size: 30px;
+  }
+
+  .oracle-btn {
+    padding: 0.2rem 0.38rem;
+    font-size: 0.84rem;
+    min-block-size: 30px;
+  }
 }
 
 /* Opponents Row */
@@ -1297,6 +1321,7 @@
 
 .human-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
@@ -1314,18 +1339,24 @@
   display: flex;
   flex-direction: column;
   line-height: 1.1;
+  min-width: 0;
 }
 
 .human-bar__name {
   font-weight: 700;
   font-size: var(--text-body);
   color: var(--gold-light);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 .human-bar__score {
   font-size: var(--text-sm);
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .human-bar__right {
@@ -1333,6 +1364,8 @@
   align-items: center;
   gap: 0.45rem;
   font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+  margin-left: auto;
 }
 
 /* Action tray (Trump choice, Bidding, Confirm play, Warning) */
@@ -2468,7 +2501,9 @@
 .hud-room-pill {
   font-family: var(--font-display);
   font-size: 0.48rem;
-  padding: 0.25rem 0.4rem;
+  padding: 0.22rem 0.45rem;
+  min-block-size: 32px;
+  flex-shrink: 0;
   background-color: #20305c;
   border-color: var(--arcane-light);
   color: #eaf2ff;
@@ -2566,6 +2601,30 @@
   font-size: 1.65rem;
   letter-spacing: 0.18em;
   color: var(--gold-light);
+}
+
+.room-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.15rem 0;
+}
+
+.room-qr__svg {
+  display: block;
+  width: 148px;
+  height: 148px;
+  padding: 6px;
+  background-color: #ffffff;
+  border: 3px solid #0a0d17;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.5);
+}
+
+.room-qr__hint {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  text-align: center;
 }
 
 .room-code-box__actions {

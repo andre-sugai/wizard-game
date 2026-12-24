@@ -1,7 +1,7 @@
 {
   "name": "wizard-16bit",
   "private": true,
-  "version": "1.7.0",
+  "version": "1.8.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -19,7 +19,8 @@
     "@supabase/supabase-js": "^2.121.0",
     "interestfor": "^1.0.14",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "uqr": "^0.1.3"
   },
   "devDependencies": {
     "@types/react": "^19.0.0",

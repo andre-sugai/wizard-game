@@ -5,6 +5,7 @@ import { playClick } from '../audio/sfx';
 import { buildRoomInviteUrl } from '../multiplayer/roomApi';
 import { OnlineRoomSnapshot } from '../multiplayer/types';
 import { PixelSprite } from './PixelSprite';
+import { RoomQrCode } from './RoomQrCode';
 
 interface OnlineLobbyProps {
   config: GameConfig;
@@ -69,6 +70,7 @@ export function OnlineLobby({
 
   if (snapshot) {
     const { room, players, isHost, mySeatIndex } = snapshot;
+    const inviteUrl = buildRoomInviteUrl(room.code);
     const maxPlayers = room.config.playerCount;
     const canStart = isHost && (fillWithBots ? players.length >= 1 : players.length >= 3);
 
@@ -93,6 +95,7 @@ export function OnlineLobby({
           <div className="room-code-box">
             <span className="room-code-box__label">Código da sala</span>
             <strong className="room-code-box__code">{room.code}</strong>
+            <RoomQrCode url={inviteUrl} roomCode={room.code} />
             <div className="room-code-box__actions">
               <button
                 type="button"

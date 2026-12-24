@@ -7,6 +7,16 @@ e este projeto adere ao [Semantic Versioning 2.0.0](https://semver.org/lang/pt-B
 
 ## [Não lançado]
 
+## [1.8.0] - 2026-12-24
+
+### Adicionado
+- **QR Code da sala online:** geração local em SVG nítido (16-bit) no lobby da sala para amigos apontarem a câmera do celular e entrarem direto pelo link `?sala=XXXX`.
+
+## [1.7.1] - 2026-12-24
+
+### Alterado
+- Movido o botão do código da sala (`Sala XXXX`) da barra superior para a barra inferior, ao lado direito do nome do jogador, liberando espaço no topo em telas de celular.
+
 ## [1.7.0] - 2026-12-24
 
 ### Adicionado
