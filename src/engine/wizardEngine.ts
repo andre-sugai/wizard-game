@@ -1,4 +1,5 @@
 import {
+  BotPersonality,
   Card,
   GameConfig,
   GameState,
@@ -9,6 +10,12 @@ import {
   SUIT_INFO,
   Suit,
 } from './types';
+
+export const BOT_PERSONALITIES: readonly BotPersonality[] = [
+  'arrojado',
+  'cauteloso',
+  'blefador',
+] as const;
 
 export const BOT_AVATAR_IDS = [
   'bot-lyra',
@@ -61,17 +68,19 @@ export function selectBotProfiles(
   botCount: number,
   humanName: string,
   rng: () => number = Math.random,
-): { name: string; avatarId: string }[] {
+): { name: string; avatarId: string; personality: BotPersonality }[] {
   const normalizedHuman = normalizePlayerName(humanName);
   const availableNames = BOT_NAMES.filter((name) => normalizePlayerName(name) !== normalizedHuman);
   const shuffledNames = shuffleItems(availableNames, rng);
   const shuffledAvatars = shuffleItems(BOT_AVATAR_IDS, rng);
+  const shuffledPersonalities = shuffleItems(BOT_PERSONALITIES, rng);
 
-  const profiles: { name: string; avatarId: string }[] = [];
+  const profiles: { name: string; avatarId: string; personality: BotPersonality }[] = [];
   for (let i = 0; i < botCount; i += 1) {
     profiles.push({
       name: shuffledNames[i],
       avatarId: shuffledAvatars[i % shuffledAvatars.length],
+      personality: shuffledPersonalities[i % shuffledPersonalities.length],
     });
   }
   return profiles;
@@ -290,6 +299,7 @@ export function createInitialGame(config: GameConfig, rng: () => number = Math.r
       name: profile.name,
       isHuman: false,
       avatarId: profile.avatarId,
+      personality: profile.personality,
       hand: [],
       bid: null,
       tricksWon: 0,

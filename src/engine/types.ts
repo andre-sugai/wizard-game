@@ -79,6 +79,32 @@ export type Card = SuitCard | WizardCard | JesterCard;
 
 export type Difficulty = 'aprendiz' | 'mago' | 'arquimago';
 
+export type BotPersonality = 'arrojado' | 'cauteloso' | 'blefador';
+
+export interface BotPersonalityMeta {
+  id: BotPersonality;
+  label: string;
+  description: string;
+}
+
+export const BOT_PERSONALITY_INFO: Record<BotPersonality, BotPersonalityMeta> = {
+  arrojado: {
+    id: 'arrojado',
+    label: 'Arrojado',
+    description: 'Tende a apostar um pouco mais alto e arriscar mais.',
+  },
+  cauteloso: {
+    id: 'cauteloso',
+    label: 'Cauteloso',
+    description: 'Prefere apostas seguras e evita exageros.',
+  },
+  blefador: {
+    id: 'blefador',
+    label: 'Blefador',
+    description: 'Alterna apostas imprevisíveis para confundir a mesa.',
+  },
+};
+
 export type TableTheme = 'tavern' | 'arcane' | 'forge' | 'forest';
 
 export const TABLE_THEMES: readonly { id: TableTheme; label: string; swatchHex: string }[] = [
@@ -116,6 +142,7 @@ export interface PlayerState {
   name: string;
   isHuman: boolean;
   avatarId: string;
+  personality?: BotPersonality;
   hand: Card[];
   bid: number | null;
   tricksWon: number;

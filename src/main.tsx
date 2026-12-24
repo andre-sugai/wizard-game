@@ -5,14 +5,10 @@ import './styles/base.css';
 import './styles/game.css';
 import { App } from './App';
 import { initTooltipPolyfills } from './utils/tooltipPolyfills';
+import { initPwaUpdater } from './utils/pwaUpdate';
 
 initTooltipPolyfills();
-
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
-  });
-}
+initPwaUpdater();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

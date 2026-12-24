@@ -7,6 +7,19 @@ e este projeto adere ao [Semantic Versioning 2.0.0](https://semver.org/lang/pt-B
 
 ## [Não lançado]
 
+## [1.6.0] - 2026-12-24
+
+### Adicionado
+- **Retomar partida interrompida:** salvamento automático no `localStorage` e botão *Continuar partida* na tela inicial (sem duplicar estatísticas de rodadas já concluídas).
+- **Trilha automática por tema da mesa:** opção *Automática (tema da mesa)* em *Som e Música* sincronizando Taverna, Arcana, Bosque e Forja com suas trilhas correspondentes.
+- **Vibração tátil no celular:** pulsos curtos ao jogar Mago, vencer vaza ou cravar aposta (com chave liga/desliga em *Som e Música*).
+- **Atalhos de teclado no desktop:** `0`–`9` para apostar/escolher carta/escolher trunfo, `Espaço`/`Enter` para avançar vaza/rodada/confirmar carta, `O` para Oráculo e `P` para Placar.
+- **Personalidades dos bots:** perfis **Arrojado**, **Cauteloso** e **Blefador** com ajustes sutis nas apostas, indicador nos cards da mesa e falas próprias nos balões de reação.
+- **Banner de atualização do PWA:** aviso discreto *Nova versão disponível — Atualizar* controlado via `SKIP_WAITING` no Service Worker.
+
+### Alterado
+- Adicionado `.gitignore` e removido `node_modules/` (e `.DS_Store`) do índice do Git, mantendo a pasta local intacta.
+
 ## [1.5.3] - 2026-12-23
 
 ### Corrigido

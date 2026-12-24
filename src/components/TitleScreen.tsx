@@ -1,5 +1,6 @@
 import { Difficulty, GameConfig, TABLE_THEMES, TableTheme } from '../engine/types';
 import { getMaxRounds } from '../engine/wizardEngine';
+import { SavedGameSnapshot } from '../engine/savedGame';
 import { AVATAR_SPRITES, PLAYER_AVATARS, UI_ICON_SPRITES } from '../art/pixelSprites';
 import { playClick } from '../audio/sfx';
 import { APP_VERSION, APP_VERSION_LABEL } from '../version';
@@ -11,6 +12,7 @@ interface TitleScreenProps {
   config: GameConfig;
   tableTheme: TableTheme;
   musicEnabled: boolean;
+  savedGame: SavedGameSnapshot | null;
   unlockedCount: number;
   totalAchievements: number;
   onOpenAudio: () => void;
@@ -18,6 +20,7 @@ interface TitleScreenProps {
   onTableThemeChange: (theme: TableTheme) => void;
   onConfigChange: (next: GameConfig) => void;
   onStartGame: () => void;
+  onResumeGame: () => void;
   onOpenLearn: () => void;
 }
 
@@ -32,6 +35,7 @@ export function TitleScreen({
   config,
   tableTheme,
   musicEnabled,
+  savedGame,
   unlockedCount,
   totalAchievements,
   onOpenAudio,
@@ -39,6 +43,7 @@ export function TitleScreen({
   onTableThemeChange,
   onConfigChange,
   onStartGame,
+  onResumeGame,
   onOpenLearn,
 }: TitleScreenProps) {
   const maxRounds = getMaxRounds(config.playerCount, config.quickMode);
@@ -225,6 +230,19 @@ export function TitleScreen({
         </label>
 
         <div className="title-actions">
+          {savedGame && (
+            <button
+              type="button"
+              className="px-btn px-btn--success px-btn--full"
+              onClick={() => {
+                playClick();
+                onResumeGame();
+              }}
+            >
+              Continuar partida (R{savedGame.state.round}/{savedGame.state.maxRounds} · {savedGame.state.players[0].score} pt)
+            </button>
+          )}
+
           <button
             type="button"
             className="px-btn px-btn--primary px-btn--full"
@@ -233,7 +251,7 @@ export function TitleScreen({
               onStartGame();
             }}
           >
-            Jogar contra o Computador
+            {savedGame ? 'Nova Partida contra o Computador' : 'Jogar contra o Computador'}
           </button>
 
           <div className="title-utility-row">

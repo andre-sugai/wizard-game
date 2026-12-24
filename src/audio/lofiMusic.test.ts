@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
   MUSIC_TRACKS,
-  MusicTrackId,
+  MusicTrackSelection,
   clampVolume,
   getMusicTrack,
   getMusicVolume,
+  getResolvedMusicTrack,
   isLofiPlaying,
   isMusicEnabled,
+  resolveTrackForTheme,
   setMusicEnabled,
   setMusicTrack,
   setMusicVolume,
+  syncMusicTheme,
 } from './lofiMusic';
 
 describe('Lo-Fi music controls (Node safe)', () => {
@@ -50,15 +53,32 @@ describe('Lo-Fi music controls (Node safe)', () => {
     }
   });
 
-  it('switches tracks safely in Node and falls back to tavern on invalid id', () => {
+  it('switches tracks safely including auto mode and falls back to tavern on invalid id', () => {
     expect(getMusicTrack()).toBe('tavern');
 
-    for (const id of ['arcane', 'forest', 'forge', 'tavern'] as const) {
+    for (const id of ['auto', 'arcane', 'forest', 'forge', 'tavern'] as const) {
       expect(setMusicTrack(id)).toBe(id);
       expect(getMusicTrack()).toBe(id);
     }
 
-    expect(setMusicTrack('unknown' as MusicTrackId)).toBe('tavern');
+    expect(setMusicTrack('unknown' as MusicTrackSelection)).toBe('tavern');
     expect(getMusicTrack()).toBe('tavern');
+  });
+
+  it('resolves tracks 1:1 from table theme in auto mode', () => {
+    expect(resolveTrackForTheme('tavern')).toBe('tavern');
+    expect(resolveTrackForTheme('arcane')).toBe('arcane');
+    expect(resolveTrackForTheme('forest')).toBe('forest');
+    expect(resolveTrackForTheme('forge')).toBe('forge');
+
+    setMusicTrack('auto');
+    expect(syncMusicTheme('forest')).toBe('forest');
+    expect(getResolvedMusicTrack()).toBe('forest');
+    expect(syncMusicTheme('arcane')).toBe('arcane');
+    expect(getResolvedMusicTrack()).toBe('arcane');
+
+    setMusicTrack('forge');
+    expect(syncMusicTheme('tavern')).toBe('forge');
+    expect(getResolvedMusicTrack()).toBe('forge');
   });
 });

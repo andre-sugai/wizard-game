@@ -115,6 +115,17 @@ export function chooseAIBid(
     }
   }
 
+  // Subtle personality bias for bots
+  if (!player.isHuman && player.personality) {
+    if (player.personality === 'arrojado') {
+      expectedTricks += 0.28;
+    } else if (player.personality === 'cauteloso') {
+      expectedTricks -= 0.25;
+    } else if (player.personality === 'blefador') {
+      expectedTricks += (rng() - 0.5) * 0.7;
+    }
+  }
+
   let bid = Math.max(0, Math.min(round, Math.round(expectedTricks)));
   const forbidden = getForbiddenBid(state, playerIndex);
 

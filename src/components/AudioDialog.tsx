@@ -1,5 +1,10 @@
-import { MUSIC_TRACKS, MusicTrackId } from '../audio/lofiMusic';
+import {
+  MUSIC_TRACKS,
+  MusicTrackSelection,
+  resolveTrackForTheme,
+} from '../audio/lofiMusic';
 import { playClick } from '../audio/sfx';
+import { TableTheme } from '../engine/types';
 import { PixelDialog } from './PixelDialog';
 
 interface AudioDialogProps {
@@ -7,12 +12,15 @@ interface AudioDialogProps {
   onClose: () => void;
   musicEnabled: boolean;
   musicVolume: number;
-  musicTrack: MusicTrackId;
+  musicTrack: MusicTrackSelection;
+  tableTheme: TableTheme;
   sfxMuted: boolean;
+  hapticsEnabled: boolean;
   onToggleMusic: (enabled: boolean) => void;
   onMusicVolumeChange: (volume: number) => void;
-  onMusicTrackChange: (track: MusicTrackId) => void;
+  onMusicTrackChange: (track: MusicTrackSelection) => void;
   onToggleSfx: () => void;
+  onToggleHaptics: () => void;
 }
 
 export function AudioDialog({
@@ -21,14 +29,22 @@ export function AudioDialog({
   musicEnabled,
   musicVolume,
   musicTrack,
+  tableTheme,
   sfxMuted,
+  hapticsEnabled,
   onToggleMusic,
   onMusicVolumeChange,
   onMusicTrackChange,
   onToggleSfx,
+  onToggleHaptics,
 }: AudioDialogProps) {
   const percent = Math.round(musicVolume * 100);
-  const activeTrack = MUSIC_TRACKS.find((t) => t.id === musicTrack) ?? MUSIC_TRACKS[0];
+  const autoTrackId = resolveTrackForTheme(tableTheme);
+  const autoTrack = MUSIC_TRACKS.find((t) => t.id === autoTrackId) ?? MUSIC_TRACKS[0];
+  const activeLabel =
+    musicTrack === 'auto'
+      ? `Automática (${autoTrack.title})`
+      : (MUSIC_TRACKS.find((t) => t.id === musicTrack)?.title ?? MUSIC_TRACKS[0].title);
 
   return (
     <PixelDialog
@@ -55,7 +71,7 @@ export function AudioDialog({
           <span className="switch-row__text">
             <strong>Música de fundo</strong>
             <span className="switch-row__sub">
-              {musicEnabled ? `Ativada · ${activeTrack.title}` : 'Desativada'}
+              {musicEnabled ? `Ativada · ${activeLabel}` : 'Desativada'}
             </span>
           </span>
           <input
@@ -68,6 +84,25 @@ export function AudioDialog({
         <fieldset className={`audio-card track-picker ${!musicEnabled ? 'is-muted' : ''}`}>
           <legend className="config-label">Trilha sonora</legend>
           <div className="track-grid">
+            <label
+              className={`track-option track-option--auto ${musicTrack === 'auto' ? 'is-active' : ''}`}
+            >
+              <input
+                type="radio"
+                name="musicTrack"
+                value="auto"
+                checked={musicTrack === 'auto'}
+                onChange={() => onMusicTrackChange('auto')}
+              />
+              <span className="track-option__header">
+                <strong>Automática (tema da mesa)</strong>
+                <span className="track-option__bpm">AUTO</span>
+              </span>
+              <span className="track-option__sub">
+                Sincroniza com a mesa atual: {autoTrack.title}
+              </span>
+            </label>
+
             {MUSIC_TRACKS.map((track) => {
               const selected = musicTrack === track.id;
               return (
@@ -123,6 +158,20 @@ export function AudioDialog({
             type="checkbox"
             checked={!sfxMuted}
             onChange={() => onToggleSfx()}
+          />
+        </label>
+
+        <label className="switch-row audio-card">
+          <span className="switch-row__text">
+            <strong>Vibração tátil</strong>
+            <span className="switch-row__sub">
+              {hapticsEnabled ? 'Ativada no celular (Mago, vaza e aposta)' : 'Desativada'}
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            checked={hapticsEnabled}
+            onChange={() => onToggleHaptics()}
           />
         </label>
       </div>

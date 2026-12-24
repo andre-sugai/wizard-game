@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Card, GameConfig, PlayedCard } from './types';
 import {
   BOT_NAMES,
+  BOT_PERSONALITIES,
   advanceToNextRound,
   calculateRoundScore,
   chooseTrump,
@@ -20,6 +21,7 @@ import {
   submitBid,
 } from './wizardEngine';
 import { chooseAIBid, chooseAICard, chooseAITrump } from './wizardAI';
+import { pickBotCardReaction, pickBotTrickReaction } from './botReactions';
 
 const suitCard = (suit: 'red' | 'yellow' | 'green' | 'blue', value: number): Card => ({
   id: `${suit}-${value}`,
@@ -309,5 +311,39 @@ describe('Bot name randomization & deduplication', () => {
       seenLineups.add(bots.map((b) => b.name).join(','));
     }
     expect(seenLineups.size).toBeGreaterThan(1);
+  });
+
+  it('assigns valid personalities to bots and produces personality-specific reactions and legal bids', () => {
+    const rng = seededRng(1234);
+    const state = createInitialGame(
+      {
+        playerCount: 4,
+        difficulty: 'mago',
+        forbidEvenBids: false,
+        quickMode: true,
+        playerName: 'André',
+      },
+      rng,
+    );
+
+    const bots = state.players.slice(1);
+    expect(bots.every((b) => b.personality && BOT_PERSONALITIES.includes(b.personality))).toBe(true);
+    expect(new Set(bots.map((b) => b.personality)).size).toBe(3);
+
+    const botWithWizard = {
+      ...state,
+      players: state.players.map((p, idx) =>
+        idx === 1 ? { ...p, personality: 'blefador' as const, bid: 2, tricksWon: 2 } : p,
+      ),
+    };
+    const cardLine = pickBotCardReaction(botWithWizard, botWithWizard, 1, wizardCard(0), () => 0);
+    expect(cardLine).toBe('Surpresa!');
+
+    const trickLine = pickBotTrickReaction(botWithWizard, 1, () => 0);
+    expect(trickLine).toEqual({ playerId: 1, text: 'Caiu no blefe!' });
+
+    const bid = chooseAIBid(botWithWizard, 1, () => 0.5);
+    expect(bid).toBeGreaterThanOrEqual(0);
+    expect(bid).toBeLessThanOrEqual(botWithWizard.round);
   });
 });

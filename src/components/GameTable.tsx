@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BOT_PERSONALITY_INFO,
   Card,
   GameState,
   SUITS,
@@ -36,6 +37,7 @@ import {
   playVictory,
   playWizard,
 } from '../audio/sfx';
+import { vibrateExactBid, vibrateTrickWin, vibrateWizard } from '../audio/haptics';
 import { PixelCard } from './PixelCard';
 import { PixelDialog } from './PixelDialog';
 import { PixelSprite } from './PixelSprite';
@@ -56,7 +58,9 @@ interface GameTableProps {
   initialState: GameState;
   tableTheme: TableTheme;
   soundActive: boolean;
+  externalModalOpen?: boolean;
   achievementToast: AchievementDef | null;
+  onGameStateChange?: (state: GameState) => void;
   onRoundCompleted: (info: { round: number; bid: number; tricksWon: number }) => void;
   onMatchCompleted: (info: {
     score: number;
@@ -77,7 +81,9 @@ export function GameTable({
   initialState,
   tableTheme,
   soundActive,
+  externalModalOpen = false,
   achievementToast,
+  onGameStateChange,
   onRoundCompleted,
   onMatchCompleted,
   onOpenAudio,
@@ -101,12 +107,14 @@ export function GameTable({
   const reactionKeyRef = useRef(0);
   const prevRoundRef = useRef<number>(initialState.round);
   const prevPhaseRef = useRef<GameState['phase']>(initialState.phase);
-  const recordedRoundsRef = useRef<Set<number>>(new Set());
+  const recordedRoundsRef = useRef<Set<number>>(
+    new Set(initialState.history.map((entry) => entry.round)),
+  );
   const recordedMatchRef = useRef<boolean>(false);
 
   const delayMs = speedFast ? 300 : 680;
 
-  // Reset internal state when a brand-new game starts
+  // Reset internal state when a brand-new or resumed game starts
   useEffect(() => {
     setState(initialState);
     setSelectedCardId(null);
@@ -115,10 +123,15 @@ export function GameTable({
     setReaction(null);
     prevRoundRef.current = initialState.round;
     prevPhaseRef.current = initialState.phase;
-    recordedRoundsRef.current = new Set();
+    recordedRoundsRef.current = new Set(initialState.history.map((entry) => entry.round));
     recordedMatchRef.current = false;
     playDeal();
   }, [initialState]);
+
+  // Persist game state for resume support
+  useEffect(() => {
+    onGameStateChange?.(state);
+  }, [state, onGameStateChange]);
 
   const showReaction = (playerId: number, text: string) => {
     reactionKeyRef.current += 1;
@@ -146,6 +159,7 @@ export function GameTable({
       if (state.phase === 'TRICK_RESULT') {
         if (state.lastTrickWinner === 0) {
           playTrickWin();
+          vibrateTrickWin();
         } else {
           playTrickLose();
           if (state.lastTrickWinner !== null) {
@@ -169,11 +183,13 @@ export function GameTable({
         if (state.phase === 'ROUND_SUMMARY') {
           if (lastEntry && lastEntry.roundPoints[0] >= 0) {
             playRoundSuccess();
+            vibrateExactBid();
           } else {
             playRoundFail();
           }
         } else if (state.phase === 'GAME_OVER') {
           playVictory();
+          vibrateExactBid();
           if (!recordedMatchRef.current) {
             recordedMatchRef.current = true;
             const sorted = [...state.players].sort((a, b) => b.score - a.score || a.id - b.id);
@@ -329,9 +345,14 @@ export function GameTable({
     setSelectedCardId(null);
     setHintMessage(null);
     setOracleAdvice(null);
-    if (card.kind === 'wizard') playWizard();
-    else if (card.kind === 'jester') playJester();
-    else sfxCard();
+    if (card.kind === 'wizard') {
+      playWizard();
+      vibrateWizard();
+    } else if (card.kind === 'jester') {
+      playJester();
+    } else {
+      sfxCard();
+    }
     setState((curr) => playCard(curr, 0, card.id));
   };
 
@@ -387,6 +408,94 @@ export function GameTable({
     const advice = getOracleAdvice(state);
     setOracleAdvice(advice);
   };
+
+  // Desktop keyboard shortcuts (0-9, Space/Enter, O, P)
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+        return;
+      }
+
+      const key = event.key.toLowerCase();
+
+      if (
+        key === 'p' &&
+        !externalModalOpen &&
+        !lastTrickOpen &&
+        !exitConfirmOpen &&
+        state.phase !== 'ROUND_SUMMARY' &&
+        state.phase !== 'GAME_OVER'
+      ) {
+        event.preventDefault();
+        playClick();
+        setScoreboardOpen((open) => !open);
+        return;
+      }
+
+      if (externalModalOpen || scoreboardOpen || lastTrickOpen || exitConfirmOpen) {
+        return;
+      }
+
+      if (key === 'o' && isHumanTurn) {
+        event.preventDefault();
+        handleToggleOracle();
+        return;
+      }
+
+      if (key === 'enter' || key === ' ') {
+        if (tag === 'BUTTON' || tag === 'A') return;
+        if (state.phase === 'TRICK_RESULT') {
+          event.preventDefault();
+          playClick();
+          setReaction(null);
+          setState((curr) => resolveTrick(curr));
+          return;
+        }
+        if (state.phase === 'ROUND_SUMMARY') {
+          event.preventDefault();
+          playClick();
+          setState((curr) => advanceToNextRound(curr));
+          return;
+        }
+        if (state.phase === 'PLAYING' && isHumanTurn && selectedCard) {
+          event.preventDefault();
+          executeHumanPlay(selectedCard);
+          return;
+        }
+      }
+
+      if (/^[0-9]$/.test(event.key)) {
+        const num = Number(event.key);
+        if (state.phase === 'BIDDING' && isHumanTurn && num <= state.round) {
+          event.preventDefault();
+          handleSubmitBid(num);
+        } else if (
+          state.phase === 'CHOOSE_TRUMP' &&
+          isHumanTurn &&
+          num >= 1 &&
+          num <= SUITS.length
+        ) {
+          event.preventDefault();
+          handleChooseTrump(SUITS[num - 1]);
+        } else if (
+          state.phase === 'PLAYING' &&
+          isHumanTurn &&
+          num >= 1 &&
+          num <= human.hand.length
+        ) {
+          event.preventDefault();
+          handleCardTap(human.hand[num - 1]);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
 
   const getBidStatusClass = (tricks: number, bid: number | null) => {
     if (bid === null) return '';
@@ -528,7 +637,7 @@ export function GameTable({
                 setScoreboardOpen(true);
               }}
               aria-label="Placar"
-              tooltip="Abrir placar de todas as rodadas"
+              tooltip="Abrir placar de todas as rodadas (P)"
               tooltipPlacement="bottom-end"
             >
               <span style={{ width: 20, height: 20, display: 'block' }}>
@@ -581,7 +690,17 @@ export function GameTable({
                       </span>
                     )}
                   </div>
-                  <span className="seat-name">{bot.name}</span>
+                  <div className="seat-name-wrap">
+                    <span className="seat-name">{bot.name}</span>
+                    {bot.personality && (
+                      <span
+                        className="seat-trait"
+                        title={BOT_PERSONALITY_INFO[bot.personality].description}
+                      >
+                        {BOT_PERSONALITY_INFO[bot.personality].label}
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <div className="seat-stats">
                   <span className="seat-score">{bot.score} pt</span>
@@ -749,7 +868,7 @@ export function GameTable({
                   onClick={handleToggleOracle}
                   aria-pressed={Boolean(oracleAdvice)}
                   aria-label="Oráculo"
-                  tooltip="Pedir dica de estratégia nível Arquimago"
+                  tooltip="Pedir dica de estratégia nível Arquimago (O)"
                   tooltipPlacement="top-end"
                 >
                   <span style={{ width: 16, height: 16, display: 'inline-block', flexShrink: 0 }}>
@@ -1120,7 +1239,7 @@ export function GameTable({
           </>
         }
       >
-        <p>O progresso da partida atual será perdido se você voltar ao menu principal.</p>
+        <p>Sua partida fica salva automaticamente e pode ser retomada pelo botão &ldquo;Continuar partida&rdquo; no menu principal.</p>
       </PixelDialog>
 
       {/* Full Scoreboard Dialog */}

@@ -1,4 +1,7 @@
+import { TableTheme } from '../engine/types';
+
 export type MusicTrackId = 'tavern' | 'arcane' | 'forest' | 'forge';
+export type MusicTrackSelection = 'auto' | MusicTrackId;
 
 export interface MusicTrackMeta {
   id: MusicTrackId;
@@ -320,7 +323,8 @@ export const MUSIC_TRACKS: readonly MusicTrackMeta[] = (
 
 let enabledCache: boolean | null = null;
 let volumeCache: number | null = null;
-let trackCache: MusicTrackId | null = null;
+let trackCache: MusicTrackSelection | null = null;
+let activeTheme: TableTheme = 'tavern';
 
 let musicCtx: AudioContext | null = null;
 let masterFilter: BiquadFilterNode | null = null;
@@ -337,6 +341,17 @@ let currentStep = 0;
 
 export function isValidMusicTrack(value: string): value is MusicTrackId {
   return value === 'tavern' || value === 'arcane' || value === 'forest' || value === 'forge';
+}
+
+export function isValidMusicTrackSelection(value: string): value is MusicTrackSelection {
+  return value === 'auto' || isValidMusicTrack(value);
+}
+
+export function resolveTrackForTheme(theme: TableTheme): MusicTrackId {
+  if (isValidMusicTrack(theme)) {
+    return theme;
+  }
+  return DEFAULT_TRACK_ID;
 }
 
 export function clampVolume(value: number): number {
@@ -400,20 +415,25 @@ export function setMusicVolume(volume: number): number {
   return clamped;
 }
 
-export function getMusicTrack(): MusicTrackId {
+export function getMusicTrack(): MusicTrackSelection {
   if (trackCache !== null) return trackCache;
   if (typeof window === 'undefined') return DEFAULT_TRACK_ID;
   try {
     const raw = window.localStorage.getItem(MUSIC_TRACK_KEY);
-    trackCache = raw && isValidMusicTrack(raw) ? raw : DEFAULT_TRACK_ID;
+    trackCache = raw && isValidMusicTrackSelection(raw) ? raw : DEFAULT_TRACK_ID;
   } catch {
     trackCache = DEFAULT_TRACK_ID;
   }
   return trackCache;
 }
 
+export function getResolvedMusicTrack(theme: TableTheme = activeTheme): MusicTrackId {
+  const selection = getMusicTrack();
+  return selection === 'auto' ? resolveTrackForTheme(theme) : selection;
+}
+
 function getActiveTrack(): TrackDefinition {
-  return TRACK_DEFINITIONS[getMusicTrack()];
+  return TRACK_DEFINITIONS[getResolvedMusicTrack()];
 }
 
 function applyTrackAudioSettings(ctx: AudioContext, track: TrackDefinition): void {
@@ -434,8 +454,10 @@ function applyTrackAudioSettings(ctx: AudioContext, track: TrackDefinition): voi
   }
 }
 
-export function setMusicTrack(trackId: MusicTrackId): MusicTrackId {
-  const normalized: MusicTrackId = isValidMusicTrack(trackId) ? trackId : DEFAULT_TRACK_ID;
+export function setMusicTrack(selection: MusicTrackSelection): MusicTrackSelection {
+  const normalized: MusicTrackSelection = isValidMusicTrackSelection(selection)
+    ? selection
+    : DEFAULT_TRACK_ID;
   trackCache = normalized;
   if (typeof window !== 'undefined') {
     try {
@@ -445,11 +467,25 @@ export function setMusicTrack(trackId: MusicTrackId): MusicTrackId {
     }
   }
   if (musicCtx && playing) {
-    applyTrackAudioSettings(musicCtx, TRACK_DEFINITIONS[normalized]);
+    applyTrackAudioSettings(musicCtx, getActiveTrack());
     currentStep = 0;
     nextNoteTime = musicCtx.currentTime + 0.06;
   }
   return normalized;
+}
+
+export function syncMusicTheme(theme: TableTheme): MusicTrackId {
+  const prevResolved = getResolvedMusicTrack(activeTheme);
+  activeTheme = theme;
+  const nextResolved = getResolvedMusicTrack(theme);
+
+  if (getMusicTrack() === 'auto' && musicCtx && playing && prevResolved !== nextResolved) {
+    applyTrackAudioSettings(musicCtx, TRACK_DEFINITIONS[nextResolved]);
+    currentStep = 0;
+    nextNoteTime = musicCtx.currentTime + 0.06;
+  }
+
+  return nextResolved;
 }
 
 export function isLofiPlaying(): boolean {

@@ -984,10 +984,26 @@
   font-size: clamp(0.5rem, 0.9vw, 0.68rem);
 }
 
+.seat-name-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 0.05rem;
+}
+
 .seat-name {
   font-weight: 700;
   font-size: clamp(1.15rem, 2.4vw, 1.65rem);
   line-height: 1.05;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.seat-trait {
+  font-size: clamp(0.72rem, 1.4vw, 0.88rem);
+  line-height: 1;
+  color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1946,6 +1962,9 @@
   .track-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .track-option--auto {
+    grid-column: 1 / -1;
+  }
 }
 
 .track-option {
@@ -2421,6 +2440,33 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.6rem;
+}
+
+/* PWA Update Banner */
+.pwa-update-banner {
+  position: fixed;
+  left: 50%;
+  bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.45rem 0.7rem;
+  max-width: calc(100vw - 1.5rem);
+  background-color: #161d34;
+  border: 2px solid var(--gold);
+  box-shadow: var(--pixel-shadow-lg);
+  color: var(--gold-light);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pwa-update-banner__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
 }
 
 /* Small utility */

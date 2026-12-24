@@ -2,6 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Difficulty, GameConfig, GameState, TableTheme } from './engine/types';
 import { createInitialGame } from './engine/wizardEngine';
 import {
+  SavedGameSnapshot,
+  clearSavedGame,
+  loadSavedGame,
+  saveGameSnapshot,
+} from './engine/savedGame';
+import {
   ACHIEVEMENTS,
   AchievementDef,
   PlayerStats,
@@ -12,8 +18,9 @@ import {
   saveStats,
 } from './engine/stats';
 import { isSoundMuted, playClick, setSoundMuted } from './audio/sfx';
+import { isHapticsEnabled, setHapticsEnabled, triggerHaptic } from './audio/haptics';
 import {
-  MusicTrackId,
+  MusicTrackSelection,
   getMusicTrack,
   getMusicVolume,
   isLofiPlaying,
@@ -24,7 +31,9 @@ import {
   setMusicTrack,
   setMusicVolume,
   startLofiMusic,
+  syncMusicTheme,
 } from './audio/lofiMusic';
+import { applyPwaUpdate, subscribeToPwaUpdate } from './utils/pwaUpdate';
 import { AudioDialog } from './components/AudioDialog';
 import { GameTable } from './components/GameTable';
 import { LearnModal } from './components/LearnModal';
@@ -77,15 +86,19 @@ export function App() {
   }));
   const [tableTheme, setTableTheme] = useState<TableTheme>(() => loadTableTheme());
   const [stats, setStats] = useState<PlayerStats>(() => loadStats());
+  const [savedGame, setSavedGame] = useState<SavedGameSnapshot | null>(() => loadSavedGame());
   const [gameState, setGameState] = useState<GameState | null>(null);
   const [learnOpen, setLearnOpen] = useState(false);
   const [audioOpen, setAudioOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [achievementToast, setAchievementToast] = useState<AchievementDef | null>(null);
   const [muted, setMuted] = useState<boolean>(() => isSoundMuted());
+  const [hapticsEnabled, setHapticsEnabledState] = useState<boolean>(() => isHapticsEnabled());
   const [musicEnabled, setMusicEnabledState] = useState<boolean>(() => isMusicEnabled());
   const [musicVolume, setMusicVolumeState] = useState<number>(() => getMusicVolume());
-  const [musicTrack, setMusicTrackState] = useState<MusicTrackId>(() => getMusicTrack());
+  const [musicTrack, setMusicTrackState] = useState<MusicTrackSelection>(() => getMusicTrack());
+  const [pwaUpdateAvailable, setPwaUpdateAvailable] = useState(false);
+  const [pwaBannerDismissed, setPwaBannerDismissed] = useState(false);
 
   const toastTimerRef = useRef<number | null>(null);
 
@@ -124,6 +137,21 @@ export function App() {
       window.removeEventListener('pointerdown', unlock);
       window.removeEventListener('keydown', unlock);
     };
+  }, []);
+
+  // Keep automatic soundtrack aligned with selected table theme
+  useEffect(() => {
+    syncMusicTheme(tableTheme);
+  }, [tableTheme]);
+
+  // Listen for Service Worker updates
+  useEffect(() => {
+    return subscribeToPwaUpdate((available) => {
+      setPwaUpdateAvailable(available);
+      if (available) {
+        setPwaBannerDismissed(false);
+      }
+    });
   }, []);
 
   // Pause Lo-Fi music when the browser tab is hidden
@@ -201,10 +229,49 @@ export function App() {
     if (musicEnabled && !isLofiPlaying()) {
       startLofiMusic();
     }
-    setGameState(createInitialGame(config));
+    const fresh = createInitialGame(config);
+    saveGameSnapshot(fresh, tableTheme);
+    setSavedGame({
+      version: 1,
+      savedAtIso: new Date().toISOString(),
+      tableTheme,
+      state: fresh,
+    });
+    setGameState(fresh);
   };
 
+  const handleResumeGame = () => {
+    const snapshot = savedGame ?? loadSavedGame();
+    if (!snapshot) return;
+    setLearnOpen(false);
+    if (musicEnabled && !isLofiPlaying()) {
+      startLofiMusic();
+    }
+    setTableTheme(snapshot.tableTheme);
+    saveString(TABLE_THEME_KEY, snapshot.tableTheme);
+    setGameState(snapshot.state);
+  };
+
+  const handleGameStateChange = useCallback(
+    (nextState: GameState) => {
+      if (nextState.phase === 'GAME_OVER') {
+        clearSavedGame();
+        setSavedGame(null);
+      } else {
+        saveGameSnapshot(nextState, tableTheme);
+        setSavedGame({
+          version: 1,
+          savedAtIso: new Date().toISOString(),
+          tableTheme,
+          state: nextState,
+        });
+      }
+    },
+    [tableTheme],
+  );
+
   const handleReturnHome = () => {
+    setSavedGame(loadSavedGame());
     setGameState(null);
   };
 
@@ -213,6 +280,14 @@ export function App() {
     setMuted(next);
     setSoundMuted(next);
     if (!next) playClick();
+  };
+
+  const handleToggleHaptics = () => {
+    const next = !hapticsEnabled;
+    setHapticsEnabledState(next);
+    setHapticsEnabled(next);
+    if (next) triggerHaptic(16);
+    playClick();
   };
 
   const handleToggleMusic = (enabled: boolean) => {
@@ -226,7 +301,7 @@ export function App() {
     setMusicVolumeState(clamped);
   };
 
-  const handleMusicTrackChange = (track: MusicTrackId) => {
+  const handleMusicTrackChange = (track: MusicTrackSelection) => {
     const next = setMusicTrack(track);
     setMusicTrackState(next);
     playClick();
@@ -241,7 +316,9 @@ export function App() {
           initialState={gameState}
           tableTheme={tableTheme}
           soundActive={soundActive}
+          externalModalOpen={learnOpen || audioOpen || statsOpen}
           achievementToast={achievementToast}
+          onGameStateChange={handleGameStateChange}
           onRoundCompleted={handleRoundCompleted}
           onMatchCompleted={handleMatchCompleted}
           onOpenAudio={() => setAudioOpen(true)}
@@ -254,6 +331,7 @@ export function App() {
           config={config}
           tableTheme={tableTheme}
           musicEnabled={musicEnabled}
+          savedGame={savedGame}
           unlockedCount={stats.unlockedAchievements.length}
           totalAchievements={ACHIEVEMENTS.length}
           onOpenAudio={() => setAudioOpen(true)}
@@ -261,6 +339,7 @@ export function App() {
           onTableThemeChange={handleTableThemeChange}
           onConfigChange={handleConfigChange}
           onStartGame={handleStartGame}
+          onResumeGame={handleResumeGame}
           onOpenLearn={() => setLearnOpen(true)}
         />
       )}
@@ -277,11 +356,14 @@ export function App() {
         musicEnabled={musicEnabled}
         musicVolume={musicVolume}
         musicTrack={musicTrack}
+        tableTheme={tableTheme}
         sfxMuted={muted}
+        hapticsEnabled={hapticsEnabled}
         onToggleMusic={handleToggleMusic}
         onMusicVolumeChange={handleMusicVolumeChange}
         onMusicTrackChange={handleMusicTrackChange}
         onToggleSfx={handleToggleSfx}
+        onToggleHaptics={handleToggleHaptics}
       />
 
       <StatsDialog
@@ -290,6 +372,29 @@ export function App() {
         stats={stats}
         onResetStats={handleResetStats}
       />
+
+      {pwaUpdateAvailable && !pwaBannerDismissed && (
+        <aside className="pwa-update-banner" role="status" aria-live="polite">
+          <span>Nova versão disponível</span>
+          <div className="pwa-update-banner__actions">
+            <button
+              type="button"
+              className="px-btn px-btn--primary px-btn--sm"
+              onClick={() => applyPwaUpdate()}
+            >
+              Atualizar
+            </button>
+            <button
+              type="button"
+              className="px-btn px-btn--sm"
+              aria-label="Dispensar aviso de atualização"
+              onClick={() => setPwaBannerDismissed(true)}
+            >
+              X
+            </button>
+          </div>
+        </aside>
+      )}
     </>
   );
 }
