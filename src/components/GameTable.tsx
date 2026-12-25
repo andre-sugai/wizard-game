@@ -55,6 +55,7 @@ import { PixelCard } from './PixelCard';
 import { PixelDialog } from './PixelDialog';
 import { PixelSprite } from './PixelSprite';
 import { ScoreboardDialog } from './ScoreboardDialog';
+import { ScoreHistoryChart } from './ScoreHistoryChart';
 import { TooltipButton } from './TooltipButton';
 import { VictoryConfetti } from './VictoryConfetti';
 
@@ -1513,6 +1514,7 @@ export function GameTable({
         open={state.phase === 'GAME_OVER'}
         title="Fim de Jogo!"
         titleId="game-over-title"
+        wide
         closedBy="none"
         showCloseButton={false}
         footer={
@@ -1606,6 +1608,13 @@ export function GameTable({
                 </div>
               ))}
             </div>
+            {state.history.length > 0 && (
+              <ScoreHistoryChart
+                players={state.players}
+                history={state.history}
+                highlightPlayerId={localPlayerIndex}
+              />
+            )}
             {onlineMode && !onlineMode.isHost && (
               <p className="rematch-wait-note">Aguardando o anfitrião iniciar revanche...</p>
             )}
@@ -1684,6 +1693,7 @@ export function GameTable({
         open={scoreboardOpen}
         onClose={() => setScoreboardOpen(false)}
         state={state}
+        localPlayerIndex={localPlayerIndex}
       />
     </div>
   );

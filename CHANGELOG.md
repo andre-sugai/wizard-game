@@ -7,6 +7,11 @@ e este projeto adere ao [Semantic Versioning 2.0.0](https://semver.org/lang/pt-B
 
 ## [Não lançado]
 
+## [1.13.0] - 2026-12-25
+
+### Adicionado
+- **Gráfico de evolução da pontuação rodada a rodada:** novo componente `ScoreHistoryChart` em SVG 16-bit mostrando subidas e descidas acumuladas desde `R0`, linha de referência `0 pt`, legenda interativa para destacar um jogador, exibido diretamente no modal de **Fim de Jogo** e na nova aba **Evolução** dentro do **Placar**.
+
 ## [1.12.0] - 2026-12-24
 
 ### Adicionado
