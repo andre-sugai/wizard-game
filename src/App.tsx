@@ -60,6 +60,7 @@ import {
 import { OnlineEmoteEvent, OnlineEmoteId } from './multiplayer/emotes';
 import {
   OnlineActionPayload,
+  OnlineConnectionStatus,
   OnlineGameBridge,
   OnlineRoomSnapshot,
 } from './multiplayer/types';
@@ -132,10 +133,14 @@ export function App() {
   const [onlineBusy, setOnlineBusy] = useState(false);
   const [onlineError, setOnlineError] = useState<string | null>(null);
   const [incomingEmote, setIncomingEmote] = useState<OnlineEmoteEvent | null>(null);
+  const [onlineSeatIndexes, setOnlineSeatIndexes] = useState<number[]>([]);
+  const [presenceSynced, setPresenceSynced] = useState(false);
+  const [connectionStatus, setConnectionStatus] = useState<OnlineConnectionStatus>('connecting');
 
   const toastTimerRef = useRef<number | null>(null);
   const emoteKeyRef = useRef(0);
   const sendEmoteRef = useRef<((seatIndex: number, emoteId: OnlineEmoteId) => Promise<void>) | null>(null);
+  const trackSeatRef = useRef<((seatIndex: number) => Promise<void>) | null>(null);
 
   const enqueueAchievementToast = useCallback((unlocked: AchievementDef[]) => {
     if (unlocked.length === 0) return;
@@ -236,19 +241,46 @@ export function App() {
         });
     };
 
-    const sub = subscribeToOnlineRoom(activeOnlineCode, refresh, (emote) => {
-      emoteKeyRef.current += 1;
-      setIncomingEmote({ ...emote, key: emoteKeyRef.current });
-    });
+    setOnlineSeatIndexes([]);
+    setPresenceSynced(false);
+    setConnectionStatus('connecting');
+
+    const sub = subscribeToOnlineRoom(
+      activeOnlineCode,
+      refresh,
+      (emote) => {
+        emoteKeyRef.current += 1;
+        setIncomingEmote({ ...emote, key: emoteKeyRef.current });
+      },
+      (seats) => {
+        setOnlineSeatIndexes(seats);
+        setPresenceSynced(true);
+      },
+      (status) => {
+        setConnectionStatus(status);
+        if (status === 'connected') {
+          setOnlineError(null);
+        }
+      },
+    );
     sendEmoteRef.current = sub.sendEmote;
+    trackSeatRef.current = sub.trackSeat;
     const pollId = window.setInterval(refresh, 3500);
     return () => {
       active = false;
       sendEmoteRef.current = null;
+      trackSeatRef.current = null;
       sub.unsubscribe();
       window.clearInterval(pollId);
     };
   }, [activeOnlineCode]);
+
+  // Announce our seat in Supabase Realtime Presence
+  const myOnlineSeatIndex = onlineSnapshot?.mySeatIndex ?? null;
+  useEffect(() => {
+    if (!activeOnlineCode || myOnlineSeatIndex === null) return;
+    void trackSeatRef.current?.(myOnlineSeatIndex);
+  }, [activeOnlineCode, myOnlineSeatIndex]);
 
   // Pause Lo-Fi music when the browser tab is hidden
   useEffect(() => {
@@ -469,6 +501,9 @@ export function App() {
       clearRoomCodeFromUrl();
       setOnlineSnapshot(null);
       setIncomingEmote(null);
+      setOnlineSeatIndexes([]);
+      setPresenceSynced(false);
+      setConnectionStatus('connecting');
       setOnlineOpen(false);
       setOnlineError(null);
       setOnlineBusy(false);
@@ -560,6 +595,10 @@ export function App() {
           version: onlineSnapshot.room.version,
           busy: onlineBusy,
           incomingEmote,
+          onlineSeatIndexes,
+          presenceSynced,
+          connectionStatus,
+          error: onlineError,
           onAction: handleOnlineAction,
           onBotStep: handleOnlineBotStep,
           onReplaceWithBot: handleReplaceOnlineSeatWithBot,
@@ -593,6 +632,8 @@ export function App() {
           snapshot={onlineSnapshot}
           busy={onlineBusy}
           error={onlineError}
+          onlineSeatIndexes={onlineSeatIndexes}
+          presenceSynced={presenceSynced}
           onConfigChange={handleConfigChange}
           onCreateRoom={handleCreateOnlineRoom}
           onJoinRoom={handleJoinOnlineRoom}

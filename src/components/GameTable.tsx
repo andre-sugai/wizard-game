@@ -47,10 +47,12 @@ import {
   playRoundSuccess,
   playTrickLose,
   playTrickWin,
+  playTurnAlert,
   playVictory,
   playWizard,
 } from '../audio/sfx';
 import { vibrateExactBid, vibrateTap, vibrateTrickWin, vibrateWizard } from '../audio/haptics';
+import { formatMatchResultText } from '../utils/shareResult';
 import { PixelCard } from './PixelCard';
 import { PixelDialog } from './PixelDialog';
 import { PixelSprite } from './PixelSprite';
@@ -151,6 +153,7 @@ export function GameTable({
   const localPlayerIndex = onlineMode ? onlineMode.seatIndex : 0;
   const [state, setState] = useState<GameState>(initialState);
   const [copiedRoomToast, setCopiedRoomToast] = useState(false);
+  const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [hintMessage, setHintMessage] = useState<string | null>(null);
   const [oracleAdvice, setOracleAdvice] = useState<OracleAdvice | null>(null);
@@ -170,6 +173,10 @@ export function GameTable({
   const lastEmoteKeyRef = useRef(0);
   const bidGridRef = useRef<HTMLDivElement | null>(null);
   const reactionKeyRef = useRef(0);
+  const prevOnlineTurnRef = useRef(false);
+  const defaultTitleRef = useRef<string>(
+    typeof document !== 'undefined' && document.title ? document.title : 'WIZARD 16-Bit',
+  );
   const prevRoundRef = useRef<number>(initialState.round);
   const prevPhaseRef = useRef<GameState['phase']>(initialState.phase);
   const recordedRoundsRef = useRef<Set<number>>(
@@ -447,6 +454,33 @@ export function GameTable({
       ? canPlayerBidNow(state, localPlayerIndex)
       : (state.phase === 'CHOOSE_TRUMP' || state.phase === 'PLAYING') &&
         state.currentPlayerIndex === localPlayerIndex;
+
+  const isActiveOnlineTurn = Boolean(onlineMode && isHumanTurn && state.phase !== 'GAME_OVER');
+
+  // Soft chime + subtle vibration when it becomes your turn online
+  useEffect(() => {
+    if (isActiveOnlineTurn && !prevOnlineTurnRef.current) {
+      playTurnAlert();
+      vibrateTap();
+    }
+    prevOnlineTurnRef.current = isActiveOnlineTurn;
+  }, [isActiveOnlineTurn]);
+
+  // Highlight browser tab title when waiting for your move online
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.title = isActiveOnlineTurn
+      ? '[Sua vez!] WIZARD 16-Bit'
+      : defaultTitleRef.current;
+  }, [isActiveOnlineTurn]);
+
+  useEffect(() => {
+    return () => {
+      if (typeof document !== 'undefined') {
+        document.title = defaultTitleRef.current;
+      }
+    };
+  }, []);
 
   const ledSuit = useMemo(() => getLedSuit(state.currentTrick), [state.currentTrick]);
 
@@ -907,7 +941,25 @@ export function GameTable({
                     )}
                   </div>
                   <div className="seat-name-wrap">
-                    <span className="seat-name">{bot.name}</span>
+                    <div className="seat-name-row">
+                      <span className="seat-name">{bot.name}</span>
+                      {onlineMode && bot.isHuman && (() => {
+                        const isOnline =
+                          !onlineMode.presenceSynced ||
+                          onlineMode.onlineSeatIndexes.includes(bot.id);
+                        return (
+                          <span
+                            className={`presence-dot ${isOnline ? 'is-online' : 'is-offline'}`}
+                            title={
+                              isOnline
+                                ? 'Online na sala'
+                                : 'Desconectado ou em segundo plano'
+                            }
+                            aria-label={isOnline ? 'Online' : 'Offline'}
+                          />
+                        );
+                      })()}
+                    </div>
                     {bot.personality && (
                       <span
                         className="seat-trait"
@@ -1051,6 +1103,12 @@ export function GameTable({
               <span>
                 <strong>Conquista:</strong> {achievementToast.title}
               </span>
+            </div>
+          )}
+
+          {onlineMode && (onlineMode.connectionStatus === 'reconnecting' || onlineMode.error) && (
+            <div className="connection-banner" role="status" aria-live="polite">
+              {onlineMode.error ?? 'Reconectando à sala...'}
             </div>
           )}
 
@@ -1615,6 +1673,42 @@ export function GameTable({
                 highlightPlayerId={localPlayerIndex}
               />
             )}
+            <div className="share-result-row">
+              <button
+                type="button"
+                className="px-btn px-btn--secondary px-btn--sm"
+                onClick={() => {
+                  playClick();
+                  const text = formatMatchResultText({
+                    players: state.players,
+                    history: state.history,
+                    maxRounds: state.maxRounds,
+                    quickMode: state.config.quickMode,
+                    forbidEvenBids: state.config.forbidEvenBids,
+                    isOnline: Boolean(onlineMode),
+                  });
+                  const finishCopy = async () => {
+                    try {
+                      await navigator.clipboard.writeText(text);
+                      setShareFeedback('Placar copiado para o WhatsApp!');
+                    } catch {
+                      setShareFeedback('Não foi possível copiar automaticamente.');
+                    }
+                    window.setTimeout(() => setShareFeedback(null), 2600);
+                  };
+                  if (typeof navigator.share === 'function') {
+                    void navigator
+                      .share({ title: 'WIZARD 16-Bit — Resultado', text })
+                      .catch(() => finishCopy());
+                  } else {
+                    void finishCopy();
+                  }
+                }}
+              >
+                Compartilhar placar
+              </button>
+              {shareFeedback && <span className="share-result-feedback">{shareFeedback}</span>}
+            </div>
             {onlineMode && !onlineMode.isHost && (
               <p className="rematch-wait-note">Aguardando o anfitrião iniciar revanche...</p>
             )}

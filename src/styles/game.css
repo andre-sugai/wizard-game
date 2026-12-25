@@ -1281,6 +1281,60 @@
   gap: 0.05rem;
 }
 
+.seat-name-row {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.presence-dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border: 1.5px solid #0a0d17;
+  display: inline-block;
+}
+
+.presence-dot.is-online {
+  background-color: #4be384;
+  box-shadow: 0 0 6px rgba(75, 227, 132, 0.7);
+}
+
+.presence-dot.is-offline {
+  background-color: #7b849e;
+}
+
+.connection-banner {
+  padding: 0.25rem 0.65rem;
+  background-color: #3f1b1f;
+  border: 2px solid var(--danger);
+  color: #ffd8d9;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-align: center;
+}
+
+.share-result-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.65rem;
+}
+
+.share-result-feedback {
+  font-size: 0.85rem;
+  color: #68e396;
+  font-weight: 700;
+}
+
+.lobby-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
 .seat-name {
   font-weight: 700;
   font-size: clamp(1.15rem, 2.4vw, 1.65rem);

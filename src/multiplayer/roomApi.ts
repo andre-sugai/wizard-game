@@ -1,7 +1,7 @@
 import { GameConfig } from '../engine/types';
 import { OnlineEmoteEvent, OnlineEmoteId, parseOnlineEmotePayload } from './emotes';
 import { getSupabaseClient } from './supabaseClient';
-import { OnlineActionPayload, OnlineRoomSnapshot } from './types';
+import { OnlineActionPayload, OnlineConnectionStatus, OnlineRoomSnapshot } from './types';
 
 const PLAYER_TOKEN_KEY = 'wizard16bit_online_player_token';
 const ACTIVE_ROOM_KEY = 'wizard16bit_online_room_code';
@@ -206,6 +206,7 @@ export async function sendOnlineBotStep(
 
 export interface OnlineRoomSubscription {
   sendEmote: (seatIndex: number, emoteId: OnlineEmoteId) => Promise<void>;
+  trackSeat: (seatIndex: number) => Promise<void>;
   unsubscribe: () => void;
 }
 
@@ -213,19 +214,28 @@ export function subscribeToOnlineRoom(
   code: string,
   onRoomUpdated: () => void,
   onEmote?: (emote: Omit<OnlineEmoteEvent, 'key'>) => void,
+  onPresenceChange?: (seatIndexes: number[]) => void,
+  onConnectionChange?: (status: OnlineConnectionStatus) => void,
 ): OnlineRoomSubscription {
   const client = getSupabaseClient();
   if (!client) {
     return {
       sendEmote: async () => {},
+      trackSeat: async () => {},
       unsubscribe: () => {},
     };
   }
 
   const cleanCode = code.trim().toUpperCase();
+  let trackedSeat: number | null = null;
+  let subscribed = false;
+
   const channel = client
     .channel(`wizard-room:${cleanCode}`, {
-      config: { broadcast: { self: false } },
+      config: {
+        broadcast: { self: false },
+        presence: { key: getOrCreatePlayerToken() },
+      },
     })
     .on('broadcast', { event: 'room_updated' }, () => {
       onRoomUpdated();
@@ -234,7 +244,33 @@ export function subscribeToOnlineRoom(
       const parsed = parseOnlineEmotePayload(message.payload);
       if (parsed) onEmote?.(parsed);
     })
-    .subscribe();
+    .on('presence', { event: 'sync' }, () => {
+      const state = channel.presenceState() as Record<string, Array<{ seatIndex?: unknown }>>;
+      const seats = new Set<number>();
+      for (const metas of Object.values(state)) {
+        for (const meta of metas) {
+          if (typeof meta?.seatIndex === 'number' && Number.isInteger(meta.seatIndex) && meta.seatIndex >= 0) {
+            seats.add(meta.seatIndex);
+          }
+        }
+      }
+      onPresenceChange?.(Array.from(seats));
+    })
+    .subscribe((status) => {
+      if (status === 'SUBSCRIBED') {
+        subscribed = true;
+        onConnectionChange?.('connected');
+        if (trackedSeat !== null) {
+          void channel.track({ seatIndex: trackedSeat, onlineAt: Date.now() }).catch(() => {});
+        }
+      } else if (status === 'TIMED_OUT' || status === 'CHANNEL_ERROR') {
+        subscribed = false;
+        onConnectionChange?.('reconnecting');
+      } else if (status === 'CLOSED') {
+        subscribed = false;
+        onConnectionChange?.('disconnected');
+      }
+    });
 
   return {
     sendEmote: async (seatIndex: number, emoteId: OnlineEmoteId) => {
@@ -248,7 +284,17 @@ export function subscribeToOnlineRoom(
         // non-fatal broadcast error
       }
     },
+    trackSeat: async (seatIndex: number) => {
+      trackedSeat = seatIndex;
+      if (!subscribed) return;
+      try {
+        await channel.track({ seatIndex, onlineAt: Date.now() });
+      } catch {
+        // non-fatal presence error
+      }
+    },
     unsubscribe: () => {
+      subscribed = false;
       void client.removeChannel(channel);
     },
   };

@@ -31,6 +31,8 @@ export type OnlineActionPayload =
   | { actionType: 'RESOLVE_TRICK' }
   | { actionType: 'NEXT_ROUND' };
 
+export type OnlineConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
+
 export interface OnlineGameBridge {
   roomCode: string;
   seatIndex: number;
@@ -38,6 +40,10 @@ export interface OnlineGameBridge {
   version: number;
   busy: boolean;
   incomingEmote: OnlineEmoteEvent | null;
+  onlineSeatIndexes: number[];
+  presenceSynced: boolean;
+  connectionStatus: OnlineConnectionStatus;
+  error: string | null;
   onAction: (payload: OnlineActionPayload) => Promise<void>;
   onBotStep: () => Promise<void>;
   onReplaceWithBot: (seatIndex: number) => Promise<void>;

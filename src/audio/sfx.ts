@@ -75,6 +75,11 @@ export function playClick(): void {
   playTone({ freq: 520, endFreq: 680, duration: 0.055, type: 'square', gain: 0.04 });
 }
 
+export function playTurnAlert(): void {
+  playTone({ freq: 783.99, duration: 0.09, type: 'triangle', gain: 0.055, delay: 0 });
+  playTone({ freq: 1046.5, duration: 0.16, type: 'triangle', gain: 0.055, delay: 0.08 });
+}
+
 export function playCard(): void {
   playTone({ freq: 260, endFreq: 160, duration: 0.06, type: 'triangle', gain: 0.09 });
 }

@@ -7,6 +7,13 @@ e este projeto adere ao [Semantic Versioning 2.0.0](https://semver.org/lang/pt-B
 
 ## [Não lançado]
 
+## [1.14.0] - 2026-12-25
+
+### Adicionado
+- **Alerta de "É sua vez!" + presença online + aviso de reconexão:** sininho suave (`playTurnAlert`), vibração sutil e destaque `[Sua vez!] WIZARD 16-Bit` no título da aba quando chega sua vez no modo online; indicador verde/cinza de presença via Supabase Realtime Presence nos cards do lobby e da mesa; e banner discreto de reconexão/erro durante a partida.
+- **Compartilhar placar no WhatsApp:** novo botão *Compartilhar placar* no modal de Fim de Jogo formatando pódio com medalhas, pontos, apostas exatas e tags de modo (limpando `?sala=` do link).
+- **Configuração de regras no Lobby Online:** controles inline de nº de jogadores (3–6), duração (Clássica/Rápida), nível dos bots e Regra de Torneio direto na tela de *Criar nova sala*.
+
 ## [1.13.0] - 2026-12-25
 
 ### Adicionado

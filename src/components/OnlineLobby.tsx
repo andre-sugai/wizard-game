@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { GameConfig } from '../engine/types';
+import { Difficulty, GameConfig } from '../engine/types';
+import { getMaxRounds } from '../engine/wizardEngine';
 import { AVATAR_SPRITES, PLAYER_AVATARS } from '../art/pixelSprites';
 import { playClick } from '../audio/sfx';
 import { buildRoomInviteUrl } from '../multiplayer/roomApi';
@@ -7,12 +8,21 @@ import { OnlineRoomSnapshot } from '../multiplayer/types';
 import { PixelSprite } from './PixelSprite';
 import { RoomQrCode } from './RoomQrCode';
 
+const PLAYER_COUNTS: (3 | 4 | 5 | 6)[] = [3, 4, 5, 6];
+const DIFFICULTIES: { id: Difficulty; label: string }[] = [
+  { id: 'aprendiz', label: 'Aprendiz' },
+  { id: 'mago', label: 'Mago' },
+  { id: 'arquimago', label: 'Arquimago' },
+];
+
 interface OnlineLobbyProps {
   config: GameConfig;
   initialRoomCode?: string | null;
   snapshot: OnlineRoomSnapshot | null;
   busy: boolean;
   error: string | null;
+  onlineSeatIndexes?: number[];
+  presenceSynced?: boolean;
   onConfigChange: (next: GameConfig) => void;
   onCreateRoom: () => Promise<void>;
   onJoinRoom: (code: string) => Promise<void>;
@@ -27,6 +37,8 @@ export function OnlineLobby({
   snapshot,
   busy,
   error,
+  onlineSeatIndexes = [],
+  presenceSynced = false,
   onConfigChange,
   onCreateRoom,
   onJoinRoom,
@@ -127,6 +139,9 @@ export function OnlineLobby({
             {Array.from({ length: maxPlayers }, (_, seatIdx) => {
               const occupant = players.find((p) => p.seatIndex === seatIdx);
               const isMe = mySeatIndex === seatIdx;
+              const isOnline =
+                Boolean(occupant) &&
+                (!presenceSynced || isMe || onlineSeatIndexes.includes(seatIdx));
               return (
                 <div
                   key={seatIdx}
@@ -141,10 +156,19 @@ export function OnlineLobby({
                         />
                       </span>
                       <span className="lobby-seat__info">
-                        <strong>
-                          {occupant.name}
-                          {isMe ? ' (você)' : ''}
-                        </strong>
+                        <span className="seat-name-row">
+                          <strong>
+                            {occupant.name}
+                            {isMe ? ' (você)' : ''}
+                          </strong>
+                          {!occupant.isBot && (
+                            <span
+                              className={`presence-dot ${isOnline ? 'is-online' : 'is-offline'}`}
+                              title={isOnline ? 'Online na sala' : 'Desconectado ou em segundo plano'}
+                              aria-label={isOnline ? 'Online' : 'Offline'}
+                            />
+                          )}
+                        </span>
                         <span className="lobby-seat__tag">
                           {occupant.isBot ? 'Bot' : seatIdx === 0 ? 'Anfitrião' : 'Pronto'}
                         </span>
@@ -254,13 +278,116 @@ export function OnlineLobby({
     </div>
   );
 
+  const classicMaxRounds = getMaxRounds(config.playerCount, false);
+
   const createCard = (
     <div className="lobby-card">
       <strong>{isInviteFlow ? 'Ou criar uma nova sala' : 'Criar nova sala'}</strong>
-      <span className="switch-row__sub">
-        {config.playerCount} jogadores · {config.quickMode ? 'Rápida (5 rod.)' : 'Clássica'} · Nível dos bots: {config.difficulty}
-        {config.forbidEvenBids ? ' · Torneio' : ''}
-      </span>
+      {isInviteFlow ? (
+        <span className="switch-row__sub">
+          {config.playerCount} jogadores · {config.quickMode ? 'Rápida (5 rod.)' : `Clássica (${classicMaxRounds} rod.)`} · Nível dos bots: {config.difficulty}
+          {config.forbidEvenBids ? ' · Torneio' : ''}
+        </span>
+      ) : (
+        <div className="lobby-rules">
+          <fieldset className="config-group">
+            <legend className="config-label">Jogadores</legend>
+            <div className="segmented-row">
+              {PLAYER_COUNTS.map((count) => (
+                <label
+                  key={count}
+                  className={`segmented-option ${config.playerCount === count ? 'is-active' : ''}`}
+                >
+                  <input
+                    type="radio"
+                    name="onlinePlayerCount"
+                    value={count}
+                    checked={config.playerCount === count}
+                    onChange={() => {
+                      playClick();
+                      onConfigChange({ ...config, playerCount: count });
+                    }}
+                  />
+                  {count}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          <fieldset className="config-group">
+            <legend className="config-label">Duração</legend>
+            <div className="segmented-row">
+              <label className={`segmented-option ${!config.quickMode ? 'is-active' : ''}`}>
+                <input
+                  type="radio"
+                  name="onlineQuickMode"
+                  value="classic"
+                  checked={!config.quickMode}
+                  onChange={() => {
+                    playClick();
+                    onConfigChange({ ...config, quickMode: false });
+                  }}
+                />
+                Clássica ({classicMaxRounds} rod.)
+              </label>
+              <label className={`segmented-option ${config.quickMode ? 'is-active' : ''}`}>
+                <input
+                  type="radio"
+                  name="onlineQuickMode"
+                  value="quick"
+                  checked={config.quickMode}
+                  onChange={() => {
+                    playClick();
+                    onConfigChange({ ...config, quickMode: true });
+                  }}
+                />
+                Rápida (5 rod.)
+              </label>
+            </div>
+          </fieldset>
+
+          <fieldset className="config-group">
+            <legend className="config-label">Nível dos bots</legend>
+            <div className="segmented-row">
+              {DIFFICULTIES.map((diff) => (
+                <label
+                  key={diff.id}
+                  className={`segmented-option ${config.difficulty === diff.id ? 'is-active' : ''}`}
+                >
+                  <input
+                    type="radio"
+                    name="onlineDifficulty"
+                    value={diff.id}
+                    checked={config.difficulty === diff.id}
+                    onChange={() => {
+                      playClick();
+                      onConfigChange({ ...config, difficulty: diff.id });
+                    }}
+                  />
+                  {diff.label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          <label className="switch-row">
+            <span className="switch-row__text">
+              <strong>Regra de Torneio</strong>
+              <span className="switch-row__sub">
+                A soma das apostas não pode fechar a rodada
+              </span>
+            </span>
+            <input
+              type="checkbox"
+              checked={config.forbidEvenBids}
+              onChange={(e) => {
+                playClick();
+                onConfigChange({ ...config, forbidEvenBids: e.target.checked });
+              }}
+            />
+          </label>
+        </div>
+      )}
       <button
         type="button"
         className={`px-btn ${isInviteFlow ? 'px-btn--secondary' : 'px-btn--primary'} px-btn--full`}
